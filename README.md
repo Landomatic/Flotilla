@@ -69,12 +69,6 @@ Flotilla rewrites that file whenever you change something, keeping its line endi
 
 **What's new** on a mod's page, and in the prompt before updating, comes from the mod's Workshop change notes.
 
-**Updating Flotilla itself** happens while it's open: Flotilla asks GitHub for the latest release of this repo when it starts and every minute after, sending the release's ETag so the checks don't use up GitHub's limit. When a newer version is out, it quietly downloads that release's `Flotilla.exe` as `Flotilla.exe.new` and checks its size and SHA-256 against what GitHub reports. Once UBOAT isn't running, it offers to update. Saying yes swaps it in place of the running copy (the old one is kept as `Flotilla.exe.old` until the next start) and opens the new version in the same place and tab before the old window closes, so it doesn't look like a restart. Not now keeps the download, and that version isn't offered again until Flotilla restarts. Drafts and pre-releases are never offered. To ship an update:
-
-1. Raise `<Version>` in `src/Flotilla/Flotilla.csproj`, for example to `0.1.3`.
-2. Publish `Flotilla.exe` with the command above.
-3. Make a GitHub release whose name contains that version, like `V0.1.3` (a letter for a hotfix such as `v0.1.3b` counts as newer than `0.1.3`), and attach the exe named exactly `Flotilla.exe`. The release notes are shown in the update prompt.
-
 **Help** is the ? button at the top right or How Flotilla works at the bottom of the sidebar (or F1). It opens a short tour, which also shows the first time Flotilla starts. Other shortcuts: Ctrl+F searches (Browse, or the Installed list when that's open), Ctrl+1 and Ctrl+2 switch tabs, F5 refreshes the Workshop list, and Alt with the arrow keys moves a mod in the load order.
 
 **Credits** shows who makes Flotilla, what donations pay for, a few counts of what Flotilla has done on this PC (mods installed, updates applied, games launched through Flotilla and mod errors caught, kept in `settings.json` from 1.2 on), and thanks to Pingu565 for helping Flotilla find its players.
