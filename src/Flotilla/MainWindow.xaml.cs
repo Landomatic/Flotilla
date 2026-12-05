@@ -20,81 +20,134 @@ public partial class MainWindow : Window
     static readonly TourStep[] Tour =
     [
         new("IconSonar", "Welcome to Flotilla",
-            "Flotilla finds, installs and organises your UBOAT mods, and helps you play together and fix things when they break. This tour takes about two minutes, and the ? button brings it back whenever you like.",
+            "Flotilla finds, installs and organises your UBOAT mods. This independent test version also helps you copy profiles, match a friend's setup and keep downloads in the right place. Take a quick look around, or bring this tour back later with F1.",
             [
-                "Everything you change goes straight into UBOAT's own mod list, so the game and its launcher see it too.",
+                "This version keeps its own settings and profiles. It shares the game's mod files and active setup with regular Flotilla, so make changes in one app at a time.",
+                "Switching mods or applying a profile saves the changes straight away. Play UBOAT starts the game; it isn't an Apply button.",
                 "Close UBOAT and its launcher before changing mods. Flotilla reminds you if you forget.",
             ]),
         new("IconBrowse", "Find mods in Browse",
-            "Browse shows every mod on the UBOAT Workshop. The banner at the top shows mods we recommend.",
+            "Browse helps you find mods on the UBOAT Workshop. Some unlisted mods won't appear here, but a shared list can still identify them.",
             [
                 "Search by name or tag with Ctrl+F, and sort by popular, recently updated, newest or name.",
                 "Hover a mod and press the star to save it. The Favourites filter finds them again, and Hide installed shows only what you don't have.",
-                "A tick and a percentage on a card is how many sailors say it works on your UBOAT version.",
+                "A percentage on a card shows the share of player reports saying it works on your UBOAT version. It's community feedback, not a guarantee.",
             ]),
         new("IconBox", "Every mod has a page",
-            "Click a mod to open its page, then press Install. You don't need to sign in to Steam.",
+            "Click a mod to open its page, then press Install. In Settings, choose whether Steam or Flotilla handles the download.",
             [
-                "Needs these mods lists what it requires. Flotilla installs those with it and loads them first.",
-                "What's new shows the author's latest change notes. Click the author's name to see all their mods, or a tag to see similar ones.",
-                "Does it work on your UBOAT? Press It works or It's broken to help other sailors.",
-                "A few mods need an account that owns UBOAT or a DLC. Use Open in Steam and subscribe there, and Flotilla picks them up.",
+                "Needs these mods lists known requirements. When automatic requirement installs are on, Flotilla tries to install them and put them first.",
+                "Install Workshop mods as Steam subscriptions is on by default in this build. Keep Steam open and signed in; Steam uses its Workshop library, even on another drive.",
+                "Turn that setting off for new Flotilla local downloads. Switching either way doesn't convert mods already installed. Some mods still need an account that owns UBOAT or a DLC.",
             ]),
         new("IconInstalled", "Manage them in Installed",
-            "Installed lists every mod on this PC, in the order UBOAT loads them.",
+            "Installed shows mods found in your configured Mods folder and Steam Workshop libraries. Mods without their files can also appear as missing.",
             [
-                "Flip the switch to turn a mod on or off. Mods you turn off stay installed. The button above the list switches every mod on, or every mod off.",
-                "Drag the dots on the left to change the load order. When two mods change the same thing, the lower one wins.",
-                "Double-click a mod to open its page. Right-click it for its folder, its Workshop page, its settings, a rollback or uninstalling.",
+                "Each row has Hidden, Off and On. Black Hidden disables it and hides it from the launcher. Grey Off keeps it listed without loading. Teal On makes it visible and loads it.",
+                "Drag the dots on the left to change the load order. Check the authors' instructions when mods change the same things.",
+                "Double-click a mod to open its page. Right-click it for its folder, its Workshop page, settings and other available actions.",
             ], Page: "installed"),
         new("IconGear", "Warnings, fixes and settings",
             "Flotilla keeps an eye on your mods so you don't have to.",
             [
-                "A yellow line under a mod means it needs another mod, or was made for a different UBOAT version. Press Fix to install what it needs and put it in the right order.",
-                "A red line means it broke in your last game, with the error right there.",
-                "The gear on a mod opens its settings as simple switches and boxes, with the author's notes for each one.",
+                "A yellow note flags a requirement, duplicate enabled copies or a different game version. Fix appears for supported repairs; it can't make an outdated mod compatible.",
+                "With game-log checking on, a red note shows an error linked to that mod. It doesn't prove the mod caused every problem in your game.",
+                "A gear appears when Flotilla finds settings it can read. It opens supported options as switches and boxes; not every mod setting can be edited here.",
+            ], Page: "installed"),
+        new("IconSearch", "Find just the mods you want",
+            "Keep the full list, or use the toggle and Filters to narrow it down. These controls only change what you see.",
+            [
+                "Hide switched-off mods shows the mods that are on. Filters lets you choose All, On, Off or Hidden, then Local files, Workshop or Missing files. Off means the middle position, not Hidden.",
+                "Combine them to see, for example, only switched-off local mods. Local files includes older Flotilla downloads.",
+                "Search checks every installed mod by name or ID, pausing your filters. Clear the search to get your filters back, or choose Show all mods to clear them.",
             ], Page: "installed"),
         new("IconLayers", "Save setups as profiles",
             "A profile remembers which mods are on and their order, so you can keep one setup for a full overhaul and another for a lighter game.",
             [
                 "Turn on the mods you want, then press + next to Profiles in the sidebar.",
-                "Click a profile to switch to it. If a mod in it isn't installed, Flotilla installs it for you.",
-                "The tick shows which profile is on. Right-click a profile to share, update, rename, reorder or delete it.",
+                "Click a profile to preview its mod list. Nothing changes until you press Switch to this profile. Switching saves straight away and tries to install any missing mods.",
+                "Save your setup before joining a friend, then switch back afterward. The profile's mods turn on and become visible in order; the others turn off and stay installed. Profiles save the enabled list, not a full Hidden/Off snapshot.",
+                "A profile saves the enabled list, not a copy of every mod's files. Right-click it to share, update, rename, reorder or delete it.",
+            ], Page: "installed"),
+        new("IconLayers", "Your existing profiles come along",
+            "Each time this version starts, it checks regular Flotilla's profiles and adds new or changed copies to its own collection.",
+            [
+                "Your originals and changes made here are kept. Unchanged profiles aren't copied twice; a name conflict gets a separate copy.",
+                "Deleting a copied profile here doesn't delete the original, so it can return on the next start. Copying profiles never switches your active setup.",
+                "Installed > More > Copy profiles from regular Flotilla checks again without restarting the app.",
+            ], Page: "installed"),
+        new("IconInstalled", "Hide without uninstalling",
+            "Hidden keeps the mod's files and Steam subscription. It stays in Flotilla so you can find it with the Hidden filter and choose Off or On to bring it back.",
+            [
+                "Steam mods use a separate launcher-visibility flag. Running Steam may need restarting to refresh its cached list; Play UBOAT handles that refresh before launch.",
+                "Local mods move to a holding folder outside Mods. Off or On restores the original folder. If that path is occupied, both copies are kept and Flotilla reports the conflict.",
+                "More > Open hidden local mods folder opens the holding area. Disable all leaves Hidden mods hidden; turning all mods on brings them back. No hidden or switched-off inventory is added to a current-setup share code.",
             ], Page: "installed"),
         new("IconExport", "Play together",
             "Co-op works best when everyone has exactly the same mods. Flotilla turns your setup into one short code.",
             [
                 "Press Share on Installed. You get a code like FLT-8K2QR7, and a link is copied for you to paste into Discord.",
-                "The link shows your mod list and opens Flotilla for anyone who clicks it.",
-                "Friends press Use a code. Flotilla shows what's different first, then installs the same mods at the same versions in the same order.",
-                "Joining someone? Use their code to see exactly where your mods differ before you connect.",
+                "A code uploads the shared mod list to Flotilla's existing sharing service. Sharing your current setup includes enabled mods, not your whole disabled library.",
+                "Codes don't include mod files. Friends need their own copies of manually installed local mods; your backups and edits aren't sent to them.",
+                "Friends press Use a code to compare and match the list. Steam subscriptions use Steam's version; an exact older version may not be available. Settings inside newer codes aren't applied here.",
+                "Web links may open regular Flotilla, so paste the code into this version. For a local file instead, use More > Export the mods that are on to a file.",
+            ], Page: "installed"),
+        new("IconDownload", "If an import needs another try",
+            "Unresolved Workshop items are listed together, with their names, saved positions and reasons. The requested entries stay saved for later.",
+            [
+                "Open Workshop checks the item's page. If you can subscribe there, let Steam finish downloading it, then retry matching the setup.",
+                "An unavailable page doesn't prove a mod was deleted. Unlisted mods can work when Steam allows access; Flotilla can't bypass private or unavailable items.",
+                "Installed > More > Review unresolved imported mods brings the list back. A failed Steam import doesn't silently become a local download.",
+            ], Page: "installed"),
+        new("IconBox", "Move old downloads into Steam",
+            "Already have Workshop mods downloaded locally by Flotilla? More > Repair active Workshop installs helps you use Steam copies instead.",
+            [
+                "The repair gets and checks the Workshop copies first. It switches the active list only when all are ready, keeping the same order and saving a list backup.",
+                "If a download or check fails, the repair doesn't switch your active list. You can retry. Steam supplies its current versions.",
+                "The old local files are kept, so repair doesn't free disk space. Manually installed mods are left alone.",
+            ], Page: "installed"),
+        new("IconInstalled", "Hide, disable, enable or clear downloads",
+            "Installed > More has Hide all mods, Disable all mods, Turn on all mods and Delete all managed mods. Search and filters don't limit these actions.",
+            [
+                "Hide all mods disables and hides available mods without unsubscribing; local folders move to the holding area. Disable all mods turns active mods off and leaves Hidden entries hidden. Turn on all mods restores hidden mods and enables available entries. Missing or invalid entries cannot be hidden or enabled.",
+                "Delete all managed mods asks first, then unsubscribes Steam mods and sends recorded Flotilla downloads to the Recycle Bin.",
+                "Manually installed mods and unrecorded local folders are kept and listed by name. Edits inside a recorded download folder go with that download; a saved profile is not a file backup.",
+                "The confirmation and report have Open local mods folder for manual cleanup. Opening it doesn't confirm removal. Cancel is the default choice.",
             ], Page: "installed"),
         new("IconSearch", "When something breaks",
-            "Mods change all the time. Flotilla gives you a way back every time.",
+            "Mods change all the time. History and backups can help you get a working setup back.",
             [
-                "History keeps every setup you've had. Press Restore on one to go back to it, versions and all.",
-                "Before an update, Flotilla keeps the old version. Right-click the mod and roll it back if the update broke something.",
-                "Find a broken mod (in beta) switches half your mods off at a time. Play, say whether the problem's still there, and in a few rounds it names the mod.",
-                "Turn on Check the game log in Settings, and when UBOAT closes Flotilla tells you which mod logged an error and offers to save the error log.",
+                "History remembers earlier setups. Restore tries to match the saved list, but Steam subscriptions use Steam's version and older downloads may no longer be available.",
+                "Find a broken mod (in beta) tries smaller groups of mods. Play each test and report whether the problem remains. It helps narrow the suspects, but conflicts can still need manual checking.",
+                "Turn on Check the game log in Settings. When UBOAT closes, Flotilla can flag errors it links to mods and offer to save a report. It won't identify every possible problem.",
+            ], Page: "installed"),
+        new("IconUpdate", "Local backups have limits",
+            "The install setting chooses how new installs and imports are handled; it doesn't convert existing mods. Backup behavior follows the installed copy: Flotilla-managed local downloads may have update backups; Steam subscriptions don't receive Flotilla's automatic backups.",
+            [
+                "Right-click shows Roll back to the previous version only when this app has a backup record for that local download. Steam subscriptions and manual local mods don't have it.",
+                "Rollback tries to restore saved local files. If only a version record was saved, it attempts an older download, which may fail. It doesn't roll back the published Workshop item.",
+                "Flotilla doesn't intercept or back up Steam subscription updates. Keeping it open doesn't change that, and a share code can't give a friend your backup.",
+                "This test app keeps its own backups outside the Mods folder. Regular Flotilla's backups aren't copied here. A backup record alone isn't proof that a restore will succeed.",
             ], Page: "installed"),
         new("IconUpdate", "Staying up to date",
             "Flotilla checks the Workshop every time it starts.",
             [
                 "A dot next to Installed means updates are ready. Update all gets them in one go.",
-                "Pressing Update on one mod shows what's new since your version first.",
-                "Mods you subscribe to in Steam show up here too, and Steam keeps those up to date. Flotilla updates itself too, and asks first.",
+                "When update notes are available, pressing Update on a Flotilla download shows them before proceeding.",
+                "Steam keeps subscribed mods up to date. This independent test app doesn't update itself from official releases; replace its EXE when you want a newer test build.",
             ], Page: "installed"),
         new("IconGear", "Make it yours in Settings",
             "Settings holds the switches for everything Flotilla does in the background.",
             [
-                "Clear UBOAT's cache when your mods change, so leftovers from old mods can't cause trouble and unchanged setups load faster.",
+                "The cache option checks for changed mods when you press Play UBOAT. Switching a profile saves its list without running that launch-time cache check.",
                 "Install the mods a mod needs, warn about mods made for another UBOAT version, and check the game log after you play.",
-                "Count me as a sailor, error reports and update checks can each be turned off. Export and Import a mod list file live under the ... button on Installed.",
+                "Data folder points to UBOAT's user data, usually on C:. Leave it there if that's where your game keeps it; it isn't the Steam Workshop download folder.",
+                "Count me as a sailor is available in Settings. When enabled, it sends a random installation ID and this build's version to Flotilla's server every four minutes while open. Automatic error reports and official app updates remain disabled in this test version.",
             ], Page: "settings"),
         new("IconPlay", "Ready to dive",
             "Press Play UBOAT in the sidebar to start the game through Steam with your mods.",
             [
-                "The top bar shows how many sailors have Flotilla open right now.",
+                "Your mod changes are already saved. Play UBOAT launches the game through Steam; you don't need to press it just to apply a profile.",
                 "F1 brings this tour back, F5 refreshes the Workshop list, and Ctrl+1 to Ctrl+4 jump between Browse, Installed, Settings and Credits.",
                 "Credits has who makes Flotilla, and how to support it.",
             ]),
@@ -137,6 +190,20 @@ public partial class MainWindow : Window
         InstalledPage.BisectAnswered += stillBroken => _ = AnswerBisectAsync(stillBroken);
         InstalledPage.BestOrderRequested += () => _ = ShowBestOrderAsync();
         InstalledPage.ShareRequested += () => _ = ShareAsync(library.CurrentSetup(), "your setup");
+        library.UnresolvedImports += (missing, wanted) =>
+        {
+            var window = new Views.UnresolvedImportsWindow(missing, async () =>
+            {
+                await library.ApplySetupAsync(wanted, "Retried", "Retried a shared setup");
+            }) { Owner = this };
+            window.Show();
+        };
+        library.WorkshopRepairFailed += missing =>
+        {
+            var window = new Views.UnresolvedImportsWindow(missing,
+                library.RepairActiveWorkshopInstallsAsync, "Retry Workshop repair") { Owner = this };
+            window.Show();
+        };
         InstalledPage.UseCodeRequested += () => _ = UseCodeAsync(null);
         InstalledPage.SettingsRequested += OpenEditor;
         InstalledPage.UpdateRequested += mod => _ = UpdateWithNotesAsync(mod);
@@ -261,7 +328,7 @@ public partial class MainWindow : Window
         SearchBox.Text = tag;
     }
 
-    void ShowAuthor(ModTile tile)
+    void ShowAuthor(Steam.WorkshopCreator creator)
     {
         BrowseTab.IsChecked = true;
         CloseMod();
@@ -269,13 +336,14 @@ public partial class MainWindow : Window
         SearchBox.Clear();
         clearingSearch = false;
         Browse.Filter("");
-        Browse.ShowAuthor(tile.Item.Creator, tile.Author);
+        Browse.ShowAuthor(creator.Id, creator.Name);
     }
 
     void Open(ModTile tile)
     {
         open = tile;
         Details.DataContext = tile;
+        _ = tile.LoadCreatorsAsync();
         Details.BackLabel = InstalledTab.IsChecked == true ? "Installed" : "Browse";
         Details.ShowRequirements([]);
         Details.ShowNews([]);
@@ -630,7 +698,7 @@ public partial class MainWindow : Window
             library.Status.Warn("There's nothing to share. Switch on some mods first.");
             return;
         }
-        if (await Ask("Share your setup", $"Makes a code and a link for {what}. How long should it work?", "Make a code", pickHours: true) is null) return;
+        if (await Ask("Share your setup", $"Uploads the selected mod IDs, names, versions and order to Harry's Flotilla service for {what}. How long should it work?", "Make a code", pickHours: true) is null) return;
         var hours = Hours48.IsChecked == true ? 48 : Hours72.IsChecked == true ? 72 : 24;
 
         library.Status.Work("Sharing", $"Making a code for {what}");
@@ -644,7 +712,7 @@ public partial class MainWindow : Window
         var until = shared.Expires is { } expires ? $"It works until {expires.ToLocalTime():ddd d MMM, HH:mm}. After that, make a new one.\n\n" : "";
         var answer = await Ask($"Share code: {ShareCodes.Display(code)}",
             $"The link is copied, so you can paste it straight into Discord. It shows the mods and opens Flotilla:\n\n{link}\n\n{until}"
-            + $"Friends can also press Use a code in Flotilla and type {ShareCodes.Display(code)}. It installs the same mods at the same versions, in the same order.",
+            + $"Friends can also press Use a code in Flotilla and type {ShareCodes.Display(code)} to match the mod list and order. Steam subscriptions use Steam's version; saved older versions may not be available.",
             "Copy the code", cancel: "Done");
         if (answer is not null && TryCopy(ShareCodes.Display(code))) library.Status.Say($"Copied {ShareCodes.Display(code)}.");
     }
@@ -679,6 +747,8 @@ public partial class MainWindow : Window
         }
 
         var comparison = library.CompareSetup(setup);
+        if (library.SharedSettingsNotApplied)
+            comparison += "\n\nThis code also includes mod settings files. This independent test edition imports the mod list only; those settings files will not be applied.";
         var same = comparison.StartsWith("You already");
         var answer = await Ask($"Setup {ShareCodes.Display(code)}: {setup.Count} {(setup.Count == 1 ? "mod" : "mods")}",
             same ? comparison : $"{comparison}\n\nYour current setup is saved in History first, so you can go back to it.",
@@ -688,7 +758,7 @@ public partial class MainWindow : Window
         InstalledTab.IsChecked = true;
         if (!await library.ApplySetupAsync(setup, "Matched", $"Matched {ShareCodes.Display(code)}")) return;
         var name = $"Shared {ShareCodes.Display(code)}";
-        if (library.FindProfile(name) is null) library.SaveProfile(name);
+        library.SaveImportedProfile(name, setup);
     }
 
     void OnLink(string link)
@@ -773,19 +843,11 @@ public partial class MainWindow : Window
 
     async Task ShowDownloadsAsync()
     {
-        if (Sailors.Enabled)
-        {
-            _ = SailAsync();
-            return;
-        }
-        try
-        {
-            if (await updater.DownloadsAsync() is not { } count || count <= 0) return;
-            DownloadsText.Text = count == 1 ? "1 download" : $"{count:N0} downloads";
-            Downloads.ToolTip = "Times Flotilla has been downloaded from GitHub, counting updates";
-            Downloads.Visibility = Visibility.Visible;
-        }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException) { }
+        if (Sailors.Enabled) _ = SailAsync();
+        await Task.CompletedTask;
+        DownloadsText.Text = "IMPORT TEST 0.1.11";
+        Downloads.ToolTip = "Independent test build based on Harry149's older public source. This is not official Flotilla 1.3.3. Installs/imports still change your real Steam subscriptions and UBOAT load list.";
+        Downloads.Visibility = Visibility.Visible;
     }
 
     async Task SailAsync()
@@ -866,6 +928,11 @@ public partial class MainWindow : Window
 
     async Task CheckForUpdateAsync(bool manual = false)
     {
+        if (Updater.IndependentBuild)
+        {
+            if (manual) library.Status.Say("Official updates are disabled in the independent test edition. Replace this test build manually.");
+            return;
+        }
         if (preparing) return;
 
         Update? found;
@@ -1037,6 +1104,23 @@ public partial class MainWindow : Window
     {
         if (!ReferenceEquals(e.OriginalSource, sender)) return;
         if (ProfileOf(sender) is { } item) library.ApplyProfile(item);
+    }
+
+    void OnProfilePreview(object sender, RoutedEventArgs e)
+    {
+        if (e.OriginalSource != sender || ProfileOf(sender) is not { } item) return;
+        var available = library.Installed.Where(m => m.Source != Mods.ModSource.Missing).Select(m => m.Key).ToList();
+        var rows = item.Profile.Mods.Select((key, index) =>
+        {
+            var resolved = Mods.ProfileStore.Resolve(available, [key]).On.FirstOrDefault();
+            var installed = resolved is null ? null : library.Installed.FirstOrDefault(m => m.Key.Equals(resolved, StringComparison.OrdinalIgnoreCase));
+            var saved = item.Profile.RequestedSetup?.FirstOrDefault(m => m.Key.Equals(key, StringComparison.OrdinalIgnoreCase)
+                || ("steam:" + m.Key).Equals(key, StringComparison.OrdinalIgnoreCase));
+            return new Views.ProfilePreviewRow(index + 1, installed?.Name ?? saved?.Name ?? key, key,
+                installed is null ? "Missing" : "Installed", installed?.Enabled == true ? "On" : "Off",
+                installed?.Folder.Manifest?.Version ?? "Unknown");
+        }).ToList();
+        new Views.ProfilePreviewWindow(item.Name, rows, () => library.ApplyProfile(item)) { Owner = this }.Show();
     }
 
     async void OnProfileUpdate(object sender, RoutedEventArgs e)

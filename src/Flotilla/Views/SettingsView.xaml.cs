@@ -15,7 +15,7 @@ public partial class SettingsView : UserControl
         {
             if (!IsVisible || DataContext is not Library library) return;
 
-            VersionText.Text = $"You have Flotilla {Updater.Current}. New versions come from GitHub, and Flotilla asks before installing one.";
+            VersionText.Text = $"Flotilla Import Test {Updater.Current}. Independent build based on older public source; official updates and automatic reporting are disabled. Your Steam account and UBOAT installation are shared with the normal app.";
             FolderText.Text = library.Settings.DataFolder is { Length: > 0 } custom
                 ? $"{custom}{(custom == Paths.Game ? "" : " (used after Flotilla restarts)")}"
                 : Paths.Game;
@@ -89,6 +89,7 @@ public partial class SettingsView : UserControl
     void OnOpenData(object sender, RoutedEventArgs e) => Shell.Open(Paths.Game);
 
     void OnOpenMods(object sender, RoutedEventArgs e) => Library.OpenModsFolder();
+    void OnOpenWorkshop(object sender, RoutedEventArgs e) => Library.OpenWorkshopFolder();
 
     void OnOpenFlotilla(object sender, RoutedEventArgs e) => Shell.Open(Paths.AppData);
 

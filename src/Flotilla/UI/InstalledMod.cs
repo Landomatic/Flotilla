@@ -18,7 +18,39 @@ public sealed class InstalledMod(ModFolder folder) : Observable
         }
     }
 
-    public bool Enabled { get; set => Set(ref field, value); }
+    public bool Enabled
+    {
+        get;
+        set
+        {
+            if (!Set(ref field, value)) return;
+            if (value) IsHidden = false;
+            NotifyActivation();
+        }
+    }
+    public bool IsHidden
+    {
+        get;
+        set
+        {
+            if (!Set(ref field, value)) return;
+            if (value) Enabled = false;
+            NotifyActivation();
+        }
+    }
+    public bool IsOff => !Enabled && !IsHidden;
+    public ModActivation Activation => Enabled ? ModActivation.On : IsHidden ? ModActivation.Hidden : ModActivation.Off;
+    public string ActivationToolTip => Activation switch
+    {
+        ModActivation.Hidden => "Disable and Hide this Mod from the Launcher",
+        ModActivation.Off => "Disable this Mod",
+        _ => "Load this mod when UBOAT starts"
+    };
+    public bool CanHide => Source != ModSource.Missing && (Source != ModSource.Steam || WorkshopId is > 0);
+    public void NotifyActivation()
+    {
+        Raise(nameof(Activation)); Raise(nameof(IsOff)); Raise(nameof(ActivationToolTip));
+    }
     public string Ordinal { get; set => Set(ref field, value); } = "";
 
     public bool Confirming { get; set => Set(ref field, value); }

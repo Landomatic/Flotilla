@@ -21,6 +21,9 @@ public sealed class ModTile : Observable
     string? summary;
     string? author;
     bool lookingUp;
+    bool attemptedCreators;
+    string? creatorLookupStatus;
+    IReadOnlyList<WorkshopCreator>? creators;
     bool favourite;
 
     public ModTile(WorkshopItem item)
@@ -102,20 +105,56 @@ public sealed class ModTile : Observable
 
     public bool HasAuthor => Item.Creator != 0;
 
+    public IReadOnlyList<WorkshopCreator> Creators
+    {
+        get
+        {
+            if (!attemptedCreators && !lookingUp && creators is null && HasAuthor) _ = LoadCreatorsAsync();
+            return creators ?? (HasAuthor ? [new WorkshopCreator(Item.Creator, author ?? "this author")] : []);
+        }
+    }
+
+    public bool HasCreator(ulong id) => Item.Creator == id || creators?.Any(c => c.Id == id) == true;
+
+    public void ShowCreators(IEnumerable<WorkshopCreator> people)
+    {
+        creators = people.DistinctBy(c => c.Id).Select((c, i) => c with { Separator = i == 0 ? "" : ", " }).ToList();
+        author = string.Join(", ", creators.Select(c => c.Name));
+        Raise(nameof(Creators)); Raise(nameof(Author));
+    }
+
     public string Author
     {
         get
         {
-            if (author is null && !lookingUp && HasAuthor) _ = LookUpAuthorAsync();
+            if (author is null && !attemptedCreators && !lookingUp && HasAuthor) _ = LoadCreatorsAsync();
             return author ?? "this author";
         }
     }
 
-    async Task LookUpAuthorAsync()
+    public string? CreatorLookupStatus => creatorLookupStatus;
+    public bool CanRefreshCreators => !lookingUp;
+
+    public async Task LoadCreatorsAsync(bool fresh = false)
     {
+        if (lookingUp || !HasAuthor || (!fresh && creators is not null)) return;
+        attemptedCreators = true;
         lookingUp = true;
-        author = await Profiles.NameAsync(Item.Creator);
-        if (author is not null) Raise(nameof(Author));
+        creatorLookupStatus = "Checking Steam's creator list…";
+        Raise(nameof(CreatorLookupStatus)); Raise(nameof(CanRefreshCreators));
+        try
+        {
+            var people = await WorkshopCreators.Shared.GetAsync(Id, fresh);
+            if (people is { Count: > 0 }) ShowCreators(people);
+            else if (author is null) author = await Profiles.NameAsync(Item.Creator);
+            creatorLookupStatus = WorkshopCreators.Shared.Error(Id);
+        }
+        finally
+        {
+            lookingUp = false;
+            Raise(nameof(CreatorLookupStatus)); Raise(nameof(CanRefreshCreators));
+            Raise(nameof(Author)); Raise(nameof(Creators));
+        }
     }
 
     public TileState State { get; private set; }

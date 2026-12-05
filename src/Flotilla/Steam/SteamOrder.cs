@@ -11,6 +11,27 @@ public static class SteamOrder
     static readonly Regex FileId = new(@"""publishedfileid""\s*""(\d+)""", RegexOptions.Compiled);
     static readonly Regex Disabled = new(@"(""disabled_locally""\s*"")[01]("")", RegexOptions.Compiled);
 
+    public static Dictionary<ulong, bool> HiddenStates(string vdf) => Entry.Matches(vdf)
+        .Select(e => (Ok: ulong.TryParse(FileId.Match(e.Groups[2].Value).Groups[1].Value, out var id), Id: id, Body: e.Groups[2].Value))
+        .Where(e => e.Ok).GroupBy(e => e.Id)
+        .ToDictionary(g => g.Key, g => Regex.IsMatch(g.First().Body, @"""disabled_locally""\s*""1"""));
+
+    // Visibility is independent of loading: Off and On both remain visible.
+    public static string ArrangeVisibility(string vdf, IReadOnlyList<(ulong Id, bool Hidden)> wanted, bool reorder)
+    {
+        if (reorder) return Arrange(vdf, wanted.Select(m => (m.Id, !m.Hidden)).ToList());
+        var hidden = wanted.DistinctBy(m => m.Id).ToDictionary(m => m.Id, m => m.Hidden);
+        return Entry.Replace(vdf, entry =>
+        {
+            var body = entry.Groups[2].Value;
+            if (!ulong.TryParse(FileId.Match(body).Groups[1].Value, out var id) || !hidden.TryGetValue(id, out var value)) return entry.Value;
+            var flag = value ? "1" : "0";
+            var next = Disabled.IsMatch(body) ? Disabled.Replace(body, $"${{1}}{flag}$2")
+                : body.TrimEnd() + $"\n\t\t\"disabled_locally\"\t\t\"{flag}\"\n\t";
+            return entry.Value[..(entry.Groups[2].Index - entry.Index)] + next + "}";
+        });
+    }
+
     public static string Arrange(string vdf, IReadOnlyList<(ulong Id, bool Enabled)> wanted)
     {
         var entries = Entry.Matches(vdf).ToList();

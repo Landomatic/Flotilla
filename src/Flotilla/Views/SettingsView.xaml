@@ -84,12 +84,36 @@
             <Border Style="{StaticResource Panel}">
                 <StackPanel>
                     <DockPanel Style="{StaticResource Option}">
+                        <ToggleButton x:Name="SteamSubscriptionToggle" DockPanel.Dock="Right" Style="{StaticResource Switch}" VerticalAlignment="Top" Margin="0,2,0,0"
+                                      IsChecked="{Binding Settings.InstallAsSubscriptions}" Click="OnChanged" AutomationProperties.Name="Install Workshop mods as Steam subscriptions"/>
+                        <StackPanel>
+                            <TextBlock Text="Install Workshop mods as Steam subscriptions" Style="{StaticResource Label}"/>
+                            <TextBlock Style="{StaticResource Hint}"
+                                       Text="This setting chooses how new installs and imports are handled. It doesn't convert existing mods. Backup behavior follows the installed copy: Flotilla-managed local downloads may have update backups; Steam subscriptions don't receive Flotilla's automatic backups. Existing Steam subscriptions are reused in either mode. A failed subscription never falls back to local installation."/>
+                            <TextBlock Margin="0,8,0,0">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">
+                                        <Setter Property="Text" Value="Backups with this ON: once you use a Steam-managed copy, future Steam updates bypass Flotilla's local backup step. Flotilla does not intercept or automatically back up those updates. Make your own recovery copies if needed. Existing backups are kept, but they do not provide ongoing backup coverage for the Steam copy."/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsChecked, ElementName=SteamSubscriptionToggle}" Value="False">
+                                                <Setter Property="Text" Value="Backups with this OFF: eligible updates to Flotilla-managed local downloads can keep the previous version. Rollback needs a usable backup; an older download may be unavailable. Turning this off does not convert existing Steam subscriptions into local installs or give them automatic backups."/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0"
+                                       Text="Changing this switch alone keeps your existing installations and backups. It does not move them or create a backup now. Restoring an old local copy uses a separate local version; it does not roll back Steam's Workshop copy."/>
+                        </StackPanel>
+                    </DockPanel>
+                    <Border Style="{StaticResource Rule}"/>
+                    <DockPanel Style="{StaticResource Option}">
                         <ToggleButton DockPanel.Dock="Right" Style="{StaticResource Switch}" VerticalAlignment="Top" Margin="0,2,0,0"
                                       IsChecked="{Binding Settings.SyncSteamOrder}" Click="OnChanged" AutomationProperties.Name="Keep Steam's load order the same as Flotilla's"/>
                         <StackPanel>
                             <TextBlock Text="Keep Steam's load order the same as Flotilla's" Style="{StaticResource Label}"/>
                             <TextBlock Style="{StaticResource Hint}"
-                                       Text="Writes the order and on or off state of mods you subscribed to in Steam into Steam's own list, so the game sees the same setup either way. If Steam was already open when that list changed, Play UBOAT restarts Steam first so it picks the new order up."/>
+                                       Text="Keeps the order of Steam subscriptions aligned with Flotilla. Launcher visibility is separate and is saved even with this off: Hidden is disabled and omitted, Off stays listed without loading, and On is listed and loaded. Running Steam can cache its list; Play UBOAT refreshes Steam first when needed."/>
                         </StackPanel>
                     </DockPanel>
                     <Border Style="{StaticResource Rule}"/>
@@ -132,7 +156,7 @@
                 <StackPanel>
                     <DockPanel Style="{StaticResource Option}">
                         <ToggleButton DockPanel.Dock="Right" Style="{StaticResource Switch}" VerticalAlignment="Top" Margin="0,2,0,0"
-                                      IsChecked="{Binding Settings.CheckForUpdates}" Click="OnChanged" AutomationProperties.Name="Check for Flotilla updates when it starts"/>
+                                      IsEnabled="False" ToolTip="Disabled in this independent test edition" IsChecked="{Binding Settings.CheckForUpdates}" Click="OnChanged" AutomationProperties.Name="Check for Flotilla updates when it starts"/>
                         <StackPanel>
                             <TextBlock Text="Check for Flotilla updates when it starts" Style="{StaticResource Label}"/>
                             <TextBlock x:Name="VersionText" Style="{StaticResource Hint}"/>
@@ -145,17 +169,17 @@
                     <Border Style="{StaticResource Rule}"/>
                     <DockPanel Style="{StaticResource Option}">
                         <ToggleButton DockPanel.Dock="Right" Style="{StaticResource Switch}" VerticalAlignment="Top" Margin="0,2,0,0"
-                                      IsChecked="{Binding Settings.CountMe}" Click="OnCountMe" AutomationProperties.Name="Count me as a sailor"/>
+                                      ToolTip="Include this test build in Flotilla's sailor count while it is open" IsChecked="{Binding Settings.CountMe}" Click="OnCountMe" AutomationProperties.Name="Count me as a sailor"/>
                         <StackPanel>
                             <TextBlock Text="Count me as a sailor" Style="{StaticResource Label}"/>
                             <TextBlock Style="{StaticResource Hint}"
-                                       Text="While Flotilla is open, it sends Flotilla's server a random ID made on this PC and the Flotilla version every few minutes, so the top bar can show how many people have it open. Nothing else is sent: no name, Steam account or mod list."/>
+                                       Text="When enabled, this test build sends Flotilla's server a random ID made on this PC and the app version every four minutes while open. Turning it off removes that ID from the count; the app can still read the public total. Counting does not send your name, Steam account or mod list."/>
                         </StackPanel>
                     </DockPanel>
                     <Border Style="{StaticResource Rule}"/>
                     <DockPanel Style="{StaticResource Option}">
                         <ToggleButton DockPanel.Dock="Right" Style="{StaticResource Switch}" VerticalAlignment="Top" Margin="0,2,0,0"
-                                      IsChecked="{Binding Settings.SendErrorReports}" Click="OnChanged" AutomationProperties.Name="Send Flotilla's error reports"/>
+                                      IsEnabled="False" ToolTip="Disabled in this independent test edition" IsChecked="{Binding Settings.SendErrorReports}" Click="OnChanged" AutomationProperties.Name="Send Flotilla's error reports"/>
                         <StackPanel>
                             <TextBlock Text="Send Flotilla's error reports" Style="{StaticResource Label}"/>
                             <TextBlock Style="{StaticResource Hint}"
@@ -201,7 +225,14 @@
                         <Button Style="{StaticResource Quiet}" Margin="0,0,24,4" Click="OnOpenMods">
                             <StackPanel Orientation="Horizontal">
                                 <Path Data="{StaticResource IconFolder}" Style="{StaticResource Icon}" Width="14" Height="12" Margin="0,0,8,0"/>
-                                <TextBlock Text="Mods folder"/>
+                                <TextBlock Text="Local mods folder"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="WorkshopFolderButton" Style="{StaticResource Quiet}" Margin="0,0,24,4" Click="OnOpenWorkshop"
+                                ToolTip="Open UBOAT's Workshop repository, detected from Steam's libraries. Prefers the library containing UBOAT, including another drive.">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="{StaticResource IconFolder}" Style="{StaticResource Icon}" Width="14" Height="12" Margin="0,0,8,0"/>
+                                <TextBlock Text="Workshop Folder"/>
                             </StackPanel>
                         </Button>
                         <Button Style="{StaticResource Quiet}" Margin="0,0,24,4" Click="OnOpenLog">

@@ -12,6 +12,8 @@ public sealed record Update(string Version, string Notes, string Page, string Do
 
 public sealed class Updater(HttpClient http)
 {
+    public static bool IndependentBuild => true;
+
     string? etag;
     string? latest;
 
@@ -36,6 +38,7 @@ public sealed class Updater(HttpClient http)
 
     public async Task<Update?> CheckAsync()
     {
+        if (IndependentBuild) return null;
         using var request = new HttpRequestMessage(HttpMethod.Get, LatestRelease);
         request.Headers.Accept.ParseAdd("application/vnd.github+json");
         if (etag is not null) request.Headers.TryAddWithoutValidation("If-None-Match", etag);
@@ -76,6 +79,7 @@ public sealed class Updater(HttpClient http)
 
     public async Task<long?> DownloadsAsync()
     {
+        if (IndependentBuild) return null;
         using var request = new HttpRequestMessage(HttpMethod.Get, Releases);
         request.Headers.Accept.ParseAdd("application/vnd.github+json");
         using var response = await http.SendAsync(request);
@@ -146,6 +150,7 @@ public sealed class Updater(HttpClient http)
 
     public async Task<string> DownloadAsync(Update update, IProgress<double> progress, CancellationToken cancel = default)
     {
+        if (IndependentBuild) throw new InvalidOperationException("Official self-updates are disabled in the independent test edition.");
         var target = Pending;
         if (await IsDownloadedAsync(target, update, cancel)) return target;
 
@@ -192,6 +197,7 @@ public sealed class Updater(HttpClient http)
 
     public static Process? Install(string downloaded, string arguments = "")
     {
+        if (IndependentBuild) return null;
         var current = Environment.ProcessPath!;
         var old = current + ".old";
         File.Delete(old);

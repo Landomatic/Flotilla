@@ -38,7 +38,7 @@ public partial class InstalledView : UserControl
         {
             if (e.NewValue is Library library)
             {
-                HideOff.IsChecked = library.Settings.HideSwitchedOff;
+                UpdateFilterControls();
                 library.PropertyChanged += (_, change) =>
                 {
                     if (change.PropertyName is nameof(Library.BisectTitle)) ShowBisectButtons();
@@ -112,21 +112,76 @@ public partial class InstalledView : UserControl
 
     string query = "";
 
-    bool Filtering => query.Length > 0;
+    bool Filtering => query.Length > 0 || StatusFilter != InstalledStatusFilter.All || SourceFilter != InstalledSourceFilter.All;
 
-    bool Hiding => HideOff.IsChecked == true;
+    InstalledStatusFilter StatusFilter => Library.Settings.ModStatusFilter
+        ?? (Library.Settings.HideSwitchedOff ? InstalledStatusFilter.On : InstalledStatusFilter.All);
+    InstalledSourceFilter SourceFilter => Library.Settings.ModSourceFilter;
 
     public void Filter(string text)
     {
         query = text.Trim();
+        if (DataContext is Library) UpdateFilterControls();
         ApplyFilter();
     }
 
     void OnHideOff(object sender, RoutedEventArgs e)
     {
-        Library.Settings.HideSwitchedOff = Hiding;
+        Library.Settings.ModStatusFilter = HideOff.IsChecked == true ? InstalledStatusFilter.On : InstalledStatusFilter.All;
+        SaveFilters();
+    }
+
+    void OnFilters(object sender, RoutedEventArgs e)
+    {
+        UpdateFilterControls();
+        if (FiltersButton.ContextMenu is not { } menu) return;
+        menu.PlacementTarget = FiltersButton;
+        menu.Placement = PlacementMode.Bottom;
+        menu.IsOpen = true;
+    }
+
+    void OnStatusFilter(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { Tag: string tag } && Enum.TryParse<InstalledStatusFilter>(tag, out var filter))
+            Library.Settings.ModStatusFilter = filter;
+        e.Handled = true;
+        SaveFilters();
+    }
+
+    void OnSourceFilter(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { Tag: string tag } && Enum.TryParse<InstalledSourceFilter>(tag, out var filter))
+            Library.Settings.ModSourceFilter = filter;
+        e.Handled = true;
+        SaveFilters();
+    }
+
+    void OnClearFilters(object sender, RoutedEventArgs e)
+    {
+        Library.Settings.ModStatusFilter = InstalledStatusFilter.All;
+        Library.Settings.ModSourceFilter = InstalledSourceFilter.All;
+        SaveFilters();
+    }
+
+    void SaveFilters()
+    {
+        Library.Settings.HideSwitchedOff = StatusFilter == InstalledStatusFilter.On;
         Library.Settings.Save();
+        UpdateFilterControls();
         ApplyFilter();
+    }
+
+    void UpdateFilterControls()
+    {
+        HideOff.IsEnabled = FiltersButton.IsEnabled = query.Length == 0;
+        HideOff.IsChecked = StatusFilter == InstalledStatusFilter.On;
+        foreach (var item in new[] { StatusAll, StatusOn, StatusOff, StatusHidden }) item.IsChecked = (string)item.Tag == StatusFilter.ToString();
+        foreach (var item in new[] { SourceAll, SourceLocal, SourceWorkshop, SourceMissing }) item.IsChecked = (string)item.Tag == SourceFilter.ToString();
+        var labels = new List<string>();
+        if (StatusFilter != InstalledStatusFilter.All) labels.Add(StatusFilter.ToString());
+        if (SourceFilter != InstalledSourceFilter.All) labels.Add(SourceFilter == InstalledSourceFilter.Local ? "Local" : SourceFilter.ToString());
+        FiltersLabel.Text = query.Length > 0 ? "Filters paused for search"
+            : labels.Count == 0 ? "Filters" : "Filters: " + string.Join(" · ", labels);
     }
 
     void ApplyFilter()
@@ -134,23 +189,30 @@ public partial class InstalledView : UserControl
         if (drag is not null) return;
 
         var text = query;
-        var hiding = Hiding;
-        Order.Items.Filter = text.Length == 0 && !hiding ? null
-            : item => item is InstalledMod mod && (!hiding || mod.Enabled)
-                && (text.Length == 0 || mod.Name.Contains(text, StringComparison.CurrentCultureIgnoreCase) || mod.Key.Contains(text, StringComparison.OrdinalIgnoreCase));
+        var status = StatusFilter;
+        var source = SourceFilter;
+        Order.Items.Filter = !Filtering ? null
+            : item => item is InstalledMod mod && InstalledFilters.Matches(mod.Enabled, mod.Source, status, source, text, mod.Name, mod.Key, mod.IsHidden);
 
-        var hidden = hiding ? Library.Installed.Count(m => !m.Enabled) : 0;
-        Hint.Text = hidden > 0
-            ? hidden == 1 ? "1 switched-off mod hidden." : $"{hidden} switched-off mods hidden."
+        Hint.Text = Filtering
+            ? text.Length > 0 ? $"{Order.Items.Count} matches across all installed mods. Filters are paused."
+                : $"{Order.Items.Count} of {Library.Installed.Count} mods shown. Filters only change this view."
             : Library.Installed.Count > 1 ? "Loads top to bottom. The lower mod wins when two change the same thing." : "";
 
         var none = Order.Items.Count == 0 && Library.Installed.Count > 0;
-        NoMatchTitle.Text = Themes.Heading(text.Length > 0 ? $"No installed mod matches “{text}”" : "Every mod is switched off");
-        NoMatchText.Text = text.Length > 0 ? "Try part of the name, or clear the search with Esc." : "Switch some on, or turn off Hide switched-off mods to see them.";
+        NoMatchTitle.Text = Themes.Heading(text.Length > 0 ? $"No installed mod matches “{text}”" : "No mods match these filters");
+        NoMatchText.Text = text.Length > 0 ? "Search checks every installed mod. Try another name or ID, or clear the search."
+            : "Choose Filters > Show all mods to clear filters.";
         NoMatch.Visibility = none ? Visibility.Visible : Visibility.Collapsed;
     }
 
     void OnToggle(object sender, RoutedEventArgs e) => Library.Save();
+
+    void OnModState(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: InstalledMod mod, Tag: string tag } && Enum.TryParse<ModActivation>(tag, out var state))
+            Library.SetActivation(mod, state);
+    }
 
     void OnFix(object sender, RoutedEventArgs e)
     {
@@ -164,6 +226,56 @@ public partial class InstalledView : UserControl
     }
 
     void OnToggleAll(object sender, RoutedEventArgs e) => Library.ToggleAll();
+
+    void OnDisableAll(object sender, RoutedEventArgs e) => Library.DisableAllMods();
+    void OnHideAll(object sender, RoutedEventArgs e) => Library.HideAllMods();
+    void OnTurnOnAll(object sender, RoutedEventArgs e) => Library.TurnOnAllMods();
+
+    async void OnDeleteAll(object sender, RoutedEventArgs e)
+    {
+        if (Library.Busy) { Library.Status.Warn("Wait for the current mod operation to finish."); return; }
+        if (Library.GameIsRunning()) { Library.Status.Warn("Close UBOAT and its launcher before deleting mods."); return; }
+        var targets = Library.Installed.Select(m => m.Folder).ToList();
+        if (targets.Count == 0) { Library.Status.Say("There are no mods to delete."); return; }
+        var steam = targets.Count(m => m.Source == ModSource.Steam);
+        var managed = Library.ManagedDownloadIds();
+        var kept = targets.Where(m => !BulkModRemoval.CanRemove(m, managed)).ToList();
+        var downloads = targets.Count(m => m.Source == ModSource.Download && BulkModRemoval.CanRemove(m, managed));
+        var missing = targets.Count(m => m.Source == ModSource.Missing);
+        var owner = Window.GetWindow(this);
+        if (steam + downloads + missing == 0)
+        {
+            new BulkRemovalWindow("Only protected local mods remain. Manually installed mods and downloads without Flotilla records are kept. Nothing was changed.", kept, false, OpenLocalModsFromReport) { Owner = owner }.ShowDialog();
+            return;
+        }
+        var warning = $"Delete all managed mods and missing entries, including disabled mods and mods hidden by search/filter?\n\n" +
+            $"• Unsubscribe from {steam} Steam Workshop mods. Steam will remove their files. Unlisted/private mods may not be available to subscribe to again.\n" +
+            $"• Move {downloads} recorded Flotilla downloads to the Recycle Bin. This includes any manual edits inside those recorded download folders.\n" +
+            $"• Remove {missing} missing-mod entries.\n" +
+            $"• KEEP all {kept.Count} protected local mods listed below: manually installed mods and downloads without Flotilla records. Their files and enabled/disabled states stay as they are.\n\n" +
+            "Profiles, settings/data-only folders and update backups are also kept. A list backup is made first; it is NOT a backup of mod files. " +
+            "This also affects regular Flotilla because both versions use the same game files and Steam account.\n\n" +
+            "Cancel keeps everything. Delete managed mods proceeds with the removable entries only.";
+        if (new BulkRemovalWindow(warning, kept, true, OpenLocalModsFromReport) { Owner = owner }.ShowDialog() != true) return;
+        var enabled = owner.IsEnabled;
+        string? result = null;
+        try
+        {
+            owner.IsEnabled = false;
+            result = await Library.DeleteAllModsAsync(targets, managed);
+        }
+        finally { owner.IsEnabled = enabled; }
+        if (result is not null)
+            new BulkRemovalWindow(result, Library.Installed.Where(m => !BulkModRemoval.CanRemove(m.Folder, managed)).Select(m => m.Folder).ToList(), false, OpenLocalModsFromReport) { Owner = owner }.ShowDialog();
+    }
+
+    static void OpenLocalModsFromReport()
+    {
+        if (!System.IO.Directory.Exists(Paths.Mods))
+            throw new System.IO.IOException("The configured folder does not exist: " + Paths.Mods);
+        if (!Shell.Open(Paths.Mods))
+            throw new System.IO.IOException("Windows could not open: " + Paths.Mods);
+    }
 
     void OnBestOrder(object sender, RoutedEventArgs e) => BestOrderRequested?.Invoke();
 
@@ -195,10 +307,26 @@ public partial class InstalledView : UserControl
     void OnBrowse(object sender, RoutedEventArgs e) => BrowseRequested?.Invoke();
 
     void OnOpenFolder(object sender, RoutedEventArgs e) => Library.OpenModsFolder();
+    void OnOpenWorkshopFolder(object sender, RoutedEventArgs e) => Library.OpenWorkshopFolder();
+    void OnOpenHiddenFolder(object sender, RoutedEventArgs e) => Library.OpenHiddenModsFolder();
 
     void OnUpdateAll(object sender, RoutedEventArgs e) => Library.UpdateAll();
 
     const string ListFilter = "Mod lists (*.txt)|*.txt|All files (*.*)|*.*";
+
+    void OnReviewUnresolved(object sender, RoutedEventArgs e) => Library.ReviewUnresolvedImports();
+
+    void OnCopyRegularProfiles(object sender, RoutedEventArgs e) => Library.CopyRegularProfiles();
+
+    async void OnRepairWorkshop(object sender, RoutedEventArgs e)
+    {
+        if (MessageBox.Show(Window.GetWindow(this),
+            "Subscribe through Steam for active Workshop mods downloaded locally by Flotilla? " +
+            "The active list changes only after every Workshop copy is verified. Local files are kept, " +
+            "and a backup is saved before switching. Steam uses current versions.",
+            "Repair active Workshop installs", MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK)
+            await Library.RepairActiveWorkshopInstallsAsync();
+    }
 
     void OnExport(object sender, RoutedEventArgs e)
     {
@@ -279,7 +407,7 @@ public partial class InstalledView : UserControl
         if (drag is not null) return;
         if (Filtering)
         {
-            Library.Status.Say("Clear the search to change the load order.");
+            Library.Status.Say("Clear the search and filters to change the load order.");
             e.Handled = true;
             return;
         }

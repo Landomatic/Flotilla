@@ -2,7 +2,8 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:views="clr-namespace:Flotilla.Views"
-        Title="Flotilla"
+        Title="Flotilla Import Test 0.1.8 — Independent Build"
+        Icon="pack://application:,,,/Flotilla.ico"
         Width="1280" Height="820" MinWidth="960" MinHeight="600"
         WindowStartupLocation="CenterScreen"
         Background="{StaticResource Bg}"
@@ -17,6 +18,7 @@
 
     <Window.Resources>
         <ContextMenu x:Key="ProfileMenu" x:Shared="False">
+            <MenuItem Header="View profile without switching" Click="OnProfilePreview"/>
             <MenuItem Header="Switch to this profile" Click="OnProfileApply"/>
             <MenuItem Header="Save the mods that are on into it" Click="OnProfileUpdate"/>
             <MenuItem Header="Share it with a code" Click="OnProfileShare"/>
@@ -42,7 +44,7 @@
                         <Border Width="28" Height="28" CornerRadius="7" Background="{StaticResource Mark}" BorderBrush="{StaticResource AccentRing}" BorderThickness="1">
                             <Path Data="{StaticResource IconSonar}" Style="{StaticResource Icon}" Stroke="{StaticResource Accent}" Width="18" Height="18" StrokeThickness="1.6"/>
                         </Border>
-                        <TextBlock Text="Flotilla" Foreground="{StaticResource SideText}" Margin="11,0,0,1" VerticalAlignment="Center" FontFamily="{StaticResource Display}" FontStretch="{StaticResource DisplayStretch}" FontWeight="SemiBold" FontSize="20"/>
+                        <TextBlock Text="Flotilla Import Test" Foreground="{StaticResource SideText}" Margin="11,0,0,1" VerticalAlignment="Center" FontFamily="{StaticResource Display}" FontStretch="{StaticResource DisplayStretch}" FontWeight="SemiBold" FontSize="20"/>
                     </StackPanel>
 
                     <StackPanel DockPanel.Dock="Top" Margin="14,6,14,0">
@@ -175,8 +177,8 @@
                             <ItemsControl ItemsSource="{Binding Profiles}" Focusable="False">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Button x:Name="Item" Style="{StaticResource ProfileButton}" Click="OnProfileApply" ContextMenu="{StaticResource ProfileMenu}"
-                                                ToolTip="Switch to this profile. Right-click for more." AutomationProperties.Name="{Binding Name}">
+                                        <Button x:Name="Item" Style="{StaticResource ProfileButton}" Click="OnProfilePreview" ContextMenu="{StaticResource ProfileMenu}"
+                                                ToolTip="View this profile without switching. Right-click for more." AutomationProperties.Name="{Binding Name}">
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="Auto"/>
@@ -315,11 +317,12 @@
             </Grid>
 
             <Grid x:Name="TutorialLayer" Grid.ColumnSpan="2" Background="#99020809" Visibility="Collapsed">
-                <Border Width="560" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="36,30,36,26" CornerRadius="{StaticResource RoundLarge}"
+                <Border Width="560" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,16" Padding="36,30,36,26" CornerRadius="{StaticResource RoundLarge}"
                         Background="{StaticResource Raised}" BorderBrush="{StaticResource AccentRing}" BorderThickness="1">
                     <Border.Effect>
                         <DropShadowEffect BlurRadius="60" ShadowDepth="18" Direction="270" Opacity="0.6" Color="Black"/>
                     </Border.Effect>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                     <StackPanel>
                         <Grid>
                             <Border Width="56" Height="56" CornerRadius="28" HorizontalAlignment="Left" Background="{StaticResource Mark}"
@@ -368,6 +371,7 @@
                             </StackPanel>
                         </Grid>
                     </StackPanel>
+                    </ScrollViewer>
                 </Border>
             </Grid>
 

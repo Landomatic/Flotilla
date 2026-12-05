@@ -8,6 +8,12 @@ public partial class App : Application
 {
     protected override void OnStartup(StartupEventArgs e)
     {
+        if (e.Args.Length > 0 && (e.Args[0] == SteamDirectImport.Worker || e.Args[0] == SteamDirectImport.RemoveWorker))
+        {
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            _ = RunImportWorkerAsync(e.Args);
+            return;
+        }
         if (!Links.TakeOver(e.Args))
         {
             Shutdown();
@@ -20,9 +26,11 @@ public partial class App : Application
         Flotilla.UI.Themes.Apply(this, settings.Theme);
         Links.Listen();
         Links.Register();
-        if (settings.SendErrorReports) _ = ErrorReports.SendPendingAsync();
+        if (!Updater.IndependentBuild && settings.SendErrorReports) _ = ErrorReports.SendPendingAsync();
         new MainWindow().Show();
     }
+
+    async Task RunImportWorkerAsync(string[] args) => Shutdown(await SteamDirectImport.WorkAsync(args));
 
     static void OnCrash(object sender, DispatcherUnhandledExceptionEventArgs e)
     {

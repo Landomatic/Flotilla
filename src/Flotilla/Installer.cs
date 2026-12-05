@@ -1,5 +1,6 @@
 using Flotilla.Steam;
 using Flotilla.UI;
+using Flotilla.Mods;
 
 namespace Flotilla;
 
@@ -10,6 +11,10 @@ public sealed class Installer(SteamCmd steam, string mods, StatusLine status)
 
     readonly List<ModTile> queue = [];
     bool running;
+    bool prepared;
+
+    public Func<ModTile, bool> Subscribes { get; init; } = _ => false;
+    public Func<ulong, Task<ImportAttempt>>? Subscriber { get; init; }
 
     public bool Busy => running;
 
@@ -28,9 +33,9 @@ public sealed class Installer(SteamCmd steam, string mods, StatusLine status)
     async Task RunAsync()
     {
         running = true;
+        prepared = false;
         try
         {
-            await steam.PrepareAsync(mods, new Progress<string>(text => status.Work("Setting up SteamCMD", text)));
             while (queue.Count > 0)
             {
                 var batch = queue.Take(BatchSize).ToList();
@@ -42,7 +47,7 @@ public sealed class Installer(SteamCmd steam, string mods, StatusLine status)
         {
             foreach (var tile in queue) tile.Fail(e.Message);
             queue.Clear();
-            status.Warn($"SteamCMD couldn't run: {e.Message}");
+            status.Warn($"The selected installer couldn't run: {e.Message}");
         }
         finally
         {
@@ -69,7 +74,25 @@ public sealed class Installer(SteamCmd steam, string mods, StatusLine status)
                 status.Work(tile.Title, detail, (done + update.Progress) / batch.Count, tile);
             });
 
-            var results = await steam.DownloadAsync([.. pending.Select(t => (t.Id, t.Item.Size))], progress);
+            var results = new Dictionary<ulong, string?>();
+            var subscribing = pending.Where(t => Subscriber is not null && Subscribes(t)).ToList();
+            foreach (var tile in subscribing)
+            {
+                status.Work(tile.Title, "Subscribing through Steam", (double)done / batch.Count, tile);
+                var attemptResult = await Subscriber!(tile.Id);
+                results[tile.Id] = attemptResult.Success ? null : attemptResult.Reason ?? "Steam could not install this mod";
+            }
+            var downloading = pending.Except(subscribing).ToList();
+            if (downloading.Count > 0)
+            {
+                if (!prepared)
+                {
+                    await steam.PrepareAsync(mods, new Progress<string>(text => status.Work("Setting up SteamCMD", text)));
+                    prepared = true;
+                }
+                foreach (var result in await steam.DownloadAsync([.. downloading.Select(t => (t.Id, t.Item.Size))], progress))
+                    results[result.Key] = result.Value;
+            }
 
             foreach (var tile in pending.Where(t => results[t.Id] is null))
             {

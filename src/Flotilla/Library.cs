@@ -9,7 +9,7 @@ using Flotilla.UI;
 
 namespace Flotilla;
 
-public sealed class Library : Observable
+public sealed partial class Library : Observable
 {
     readonly Workshop workshop = new(Web.Client);
     readonly ModList modList = new(Paths.ModList, Path.Combine(Paths.AppData, "order.txt"));
@@ -24,6 +24,7 @@ public sealed class Library : Observable
     readonly string historyFile = Path.Combine(Paths.AppData, "history.json");
     readonly string bisectFile = Path.Combine(Paths.AppData, "bisect.json");
     readonly string backups = Path.Combine(Paths.AppData, "backups");
+    readonly LauncherVisibility visibility = new(Paths.Mods, Paths.AppData);
     readonly Community community = new(Web.Client);
     Dictionary<string, List<string>> settingsFiles = new(StringComparer.OrdinalIgnoreCase);
     Dictionary<ulong, VoteCount> votes = [];
@@ -37,13 +38,25 @@ public sealed class Library : Observable
 
     public Library()
     {
-        installer = new Installer(steam, Paths.Mods, Status);
+        installer = new Installer(steam, Paths.Mods, Status)
+        {
+            Subscribes = tile => Settings.InstallAsSubscriptions && Installed.All(m => m.WorkshopId != tile.Id),
+            Subscriber = SteamDirectImport.SubscribeAsync
+        };
         installer.Installed += OnInstalled;
         installer.Finished += () =>
         {
             installingFor = null;
             placeAfterInstall.Clear();
         };
+        // Refresh on every startup, including when test profiles already exist.
+        // Copy merges safely; it never activates a profile or overwrites edits.
+        if (File.Exists(Paths.RegularProfiles))
+        {
+            try { ProfileImport.Copy(Paths.RegularProfiles, profilesFile); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
+            { Status.Warn("Couldn't copy the regular profiles: " + e.Message); }
+        }
         foreach (var profile in ProfileStore.Load(profilesFile)) Profiles.Add(new ProfileItem(profile));
         requirements = Requirements.Load(requirementsFile);
         ModTile.FavouriteChanged += OnFavouriteChanged;
@@ -558,6 +571,8 @@ public sealed class Library : Observable
     public async void Install(ModTile tile)
     {
         if (!tile.CanInstall) return;
+        if (Installed.Any(m => m.WorkshopId == tile.Id && m.IsHidden && m.Source is ModSource.Download or ModSource.Local))
+        { Status.Warn("Choose Off or On to restore the hidden local mod before updating it."); return; }
 
         var isNew = tile.State is TileState.Available or TileState.Failed;
         if (!isNew) await BackUpAsync(tile);
@@ -568,11 +583,13 @@ public sealed class Library : Observable
 
     public async void UpdateAll()
     {
-        foreach (var tile in Tiles.Where(t => t.State == TileState.Outdated).ToList())
+        var hidden = Installed.Where(m => m.IsHidden && m.Source is ModSource.Download or ModSource.Local).Select(m => m.WorkshopId).ToHashSet();
+        foreach (var tile in Tiles.Where(t => t.State == TileState.Outdated && !hidden.Contains(t.Id)).ToList())
         {
             await BackUpAsync(tile);
             installer.Add(tile);
         }
+        if (hidden.Count > 0) Status.Warn("Hidden local mods are kept unchanged. Restore them to Off or On before updating them.");
         CountUpdates();
     }
 
@@ -923,16 +940,22 @@ public sealed class Library : Observable
 
     public List<PackEntry> ProfileSetup(ProfileItem item)
     {
+        if (item.Profile.RequestedSetup is { } requested) return requested.ToList();
         var (on, missing) = ProfileStore.Resolve(Available, item.Profile.Mods);
         var installed = on.Select(k => Installed.First(m => m.Key.Equals(k, StringComparison.OrdinalIgnoreCase)));
         return [.. Entries(installed), .. missing.Select(k => new PackEntry(k.Replace(ModFolder.SteamPrefix, ""), 0, Find(ModFolder.Missing(k).WorkshopId)?.Title ?? k))];
     }
 
+    public bool SharedSettingsNotApplied { get; private set; }
+
     public async Task<List<PackEntry>?> ReadShareAsync(string code)
     {
         try
         {
-            return await community.ReadShareAsync(code) is { } body ? ModPack.Read(body) : null;
+            SharedSettingsNotApplied = false;
+            if (await community.ReadShareAsync(code) is not { } body) return null;
+            SharedSettingsNotApplied = body.Split('\n').Any(line => line.TrimStart().StartsWith("#setting ", StringComparison.Ordinal));
+            return ModPack.Read(body);
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException)
         {
@@ -1009,7 +1032,18 @@ public sealed class Library : Observable
 
         try
         {
+            using var change = visibility.Begin(Installed.Select(m => new VisibilitySelection(m.Folder, m.Activation)).ToList(),
+                SteamLibrary.SubscriptionFiles().ToList(), Settings.SyncSteamOrder,
+                [Paths.ModList, Path.Combine(Paths.AppData, "order.txt"), Path.Combine(Paths.Game, "Launcher", "launcherdata")]);
+            change.Apply();
             modList.Save(Installed.Select(m => (m.Key, m.Enabled)));
+            change.Commit();
+            if (change.SteamChanged)
+            {
+                Settings.SteamOrderSaved = Settings.LauncherVisibilitySaved = DateTime.UtcNow;
+                Settings.Save();
+            }
+            if (change.LocalChanged) Reload();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -1017,7 +1051,6 @@ public sealed class Library : Observable
             Reload();
             return false;
         }
-        SaveSteamOrder();
         Renumber();
         Remember(reason);
         return true;
@@ -1140,6 +1173,100 @@ public sealed class Library : Observable
         await ApplySetupAsync(wanted, "Imported", "Imported a mod list");
     }
 
+    public event Action<IReadOnlyList<UnresolvedImport>, IReadOnlyList<PackEntry>>? UnresolvedImports;
+    public event Action<IReadOnlyList<UnresolvedImport>>? WorkshopRepairFailed;
+
+    public async Task RepairActiveWorkshopInstallsAsync()
+    {
+        if (Importing) return;
+        if (GameIsRunning()) { Status.Warn("Close UBOAT and its launcher before repairing Workshop installs."); return; }
+        var original = modList.Enabled();
+        var found = Scan();
+        var active = original.Select(key =>
+        {
+            var folder = found.GetValueOrDefault(key);
+            var name = Installed.FirstOrDefault(m => m.Key.Equals(key, StringComparison.OrdinalIgnoreCase))?.Name ?? key;
+            return new RepairTarget(key, name, folder?.WorkshopId, folder?.Source == ModSource.Download);
+        }).ToList();
+        if (!active.Any(t => t.ManagedLocalDownload && t.WorkshopId is > 0))
+        { Status.Say("No active Flotilla-local Workshop downloads need repair."); return; }
+
+        Importing = true;
+        WorkshopRepairResult result;
+        try
+        {
+            Status.Work("Repairing Workshop installs", "Verifying Steam copies before changing the active setup");
+            result = await WorkshopRepair.PrepareAsync(active, async id =>
+            {
+                Status.Work("Repairing Workshop installs", $"Subscribing through Steam: {id}");
+                return await SteamDirectImport.SubscribeAsync(id);
+            }, () => Scan().Keys);
+        }
+        catch (Exception e) { Status.Warn("Workshop repair stopped; your active list was kept. " + e.Message); return; }
+        finally { Importing = false; Status.Idle(); }
+
+        if (!result.Success)
+        {
+            Status.Warn("Workshop repair is incomplete. Your active setup is unchanged; check Steam or retry.");
+            WorkshopRepairFailed?.Invoke(result.Failures.Select(f => new UnresolvedImport(f.Position,
+                new PackEntry(f.Target.WorkshopId!.Value.ToString(), 0, f.Target.Name), f.Reason)).ToList());
+            return;
+        }
+        if (GameIsRunning() || !modList.Enabled().SequenceEqual(original, StringComparer.OrdinalIgnoreCase))
+        { Status.Warn("The game started or the active list changed during repair. Workshop files are ready, but your active list was not changed. Retry after closing the game."); return; }
+
+        var backup = Path.Combine(Paths.AppData, "repair backups", DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(backup);
+            if (File.Exists(Paths.ModList)) File.Copy(Paths.ModList, Path.Combine(backup, "modlist.txt"));
+            File.WriteAllText(Path.Combine(backup, "repair.json"), JsonSerializer.Serialize(new { Before = original, After = result.ActiveKeys }));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        { Status.Warn("Couldn't back up the active list, so the repair did not switch copies. " + e.Message); return; }
+        Reload();
+        Arrange(result.ActiveKeys);
+        if (!Save("Repaired local Workshop installs to Steam subscriptions")) return;
+        SyncTiles();
+        Status.Say($"Repaired {result.Converted} Workshop installs. Steam copies are active in the same order; local files were kept switched off. Backup: {backup}");
+    }
+
+    public void SaveImportedProfile(string name, IReadOnlyList<PackEntry> wanted)
+    {
+        var profile = new Profile(name, WorkshopImport.ProfileKeys(wanted, Available), wanted.ToList());
+        if (FindProfile(name) is { } existing) existing.Profile = profile;
+        else Profiles.Add(new ProfileItem(profile));
+        StoreProfiles();
+    }
+
+    public void CopyRegularProfiles()
+    {
+        if (!File.Exists(Paths.RegularProfiles)) { Status.Warn("No regular Flotilla profiles were found on this computer."); return; }
+        try
+        {
+            var copied = ProfileImport.Copy(Paths.RegularProfiles, profilesFile);
+            Profiles.Clear();
+            foreach (var profile in ProfileStore.Load(profilesFile)) Profiles.Add(new ProfileItem(profile));
+            MarkProfiles();
+            Status.Say($"Copied {copied.Added} profiles; {copied.AlreadyPresent} were already present. The regular app's profiles and the active mod setup were not changed.");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
+        { Status.Warn("Couldn't copy the regular profiles: " + e.Message); }
+    }
+
+    public void ReviewUnresolvedImports()
+    {
+        try
+        {
+            var file = Path.Combine(Paths.AppData, "unresolved-imports.json");
+            var pending = File.Exists(file) ? JsonSerializer.Deserialize<UnresolvedSetup>(File.ReadAllText(file)) : null;
+            if (pending is null || pending.Missing.Count == 0) { Status.Say("No unresolved imported mods are recorded."); return; }
+            UnresolvedImports?.Invoke(pending.Missing, pending.Wanted);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
+        { Status.Warn("Couldn't read unresolved imports: " + e.Message); }
+    }
+
     public async Task<bool> ApplySetupAsync(IReadOnlyList<PackEntry> wanted, string verb, string reason)
     {
         if (Importing) return false;
@@ -1149,18 +1276,32 @@ public sealed class Library : Observable
             return false;
         }
 
+        if (!Settings.InstallAsSubscriptions)
+        {
+            var ids = wanted.Select(e => e.WorkshopId).OfType<ulong>().ToHashSet();
+            var restore = Installed.Where(m => m.IsHidden && m.Source == ModSource.Download && m.WorkshopId is { } id
+                && ids.Contains(id) && !Installed.Any(copy => copy.Source == ModSource.Steam && copy.WorkshopId == id)).ToList();
+            foreach (var mod in restore) mod.IsHidden = false;
+            if (restore.Count > 0 && !Save("Restored requested hidden local downloads before import")) return false;
+        }
         Importing = true;
         var keyAt = new string?[wanted.Count];
         var latest = new List<(int Index, WorkshopItem Item)>();
         var problems = new List<string>();
         var newer = new List<string>();
         var steamVersion = new List<string>();
+        var unresolved = new List<UnresolvedImport>();
+        var lookupUnavailable = new List<string>();
         try
         {
             Status.Work("Importing mods", "Looking them up on the Workshop");
-            var details = (await workshop.DetailsAsync(wanted.Select(e => e.WorkshopId).OfType<ulong>().Distinct())).ToDictionary(i => i.Id);
-            await steam.PrepareAsync(Paths.Mods, new Progress<string>(text => Status.Work("Setting up SteamCMD", text)));
-
+            Dictionary<ulong, WorkshopItem> details;
+            try { details = (await workshop.DetailsAsync(wanted.Select(e => e.WorkshopId).OfType<ulong>().Distinct())).ToDictionary(i => i.Id); }
+            catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException)
+            {
+                details = [];
+                Status.Work("Importing mods", "Public lookup unavailable; checking installed mods and Steam directly");
+            }
             var found = Scan();
             var subscribed = SteamLibrary.Manifests();
             var downloaded = steam.InstalledManifests();
@@ -1175,16 +1316,55 @@ public sealed class Library : Observable
                     continue;
                 }
 
-                if (found.ContainsKey(ModFolder.SteamPrefix + id))
+                if (id == 0)
+                {
+                    const string invalid = "Invalid Workshop ID.";
+                    problems.Add($"{entry.Name} ({invalid})");
+                    unresolved.Add(new(i + 1, entry, invalid));
+                    continue;
+                }
+                details.TryGetValue(id, out var item);
+                var route = ImportDestination.Select(entry, Settings.InstallAsSubscriptions, found.Keys, downloaded, item?.Manifest ?? 0);
+                if (route == ImportRoute.ExistingSteam)
                 {
                     keyAt[i] = ModFolder.SteamPrefix + id;
                     if (entry.Manifest != 0 && subscribed.GetValueOrDefault(id) != entry.Manifest) steamVersion.Add(entry.Name);
                     continue;
                 }
-                if (!details.TryGetValue(id, out var item))
+                if (route == ImportRoute.Subscribe)
                 {
-                    problems.Add($"{entry.Name} (it's no longer on the Workshop)");
+                    Status.Work("Importing mods", $"Subscribing through Steam: {entry.Name} ({i + 1} of {wanted.Count})");
+                    var attempt = await ImportDestination.ExecuteAsync(route,
+                        () => SteamDirectImport.SubscribeAsync(id),
+                        () => throw new InvalidOperationException("Subscription imports cannot fall back to a local download."));
+                    var steamKey = ModFolder.SteamPrefix + id;
+                    if (attempt.Success && Scan().ContainsKey(steamKey))
+                    {
+                        keyAt[i] = steamKey;
+                        if (entry.Manifest != 0 && SteamLibrary.Manifests().GetValueOrDefault(id) != entry.Manifest)
+                            steamVersion.Add(entry.Name);
+                        if (item is null) lookupUnavailable.Add(entry.Name);
+                    }
+                    else
+                    {
+                        var reasonText = attempt.Reason ?? "Steam has not made the downloaded files available yet. Retry after Steam finishes.";
+                        problems.Add($"{entry.Name} ({reasonText.TrimEnd('.')})");
+                        unresolved.Add(new(i + 1, entry, reasonText));
+                    }
                     continue;
+                }
+                if (route == ImportRoute.ExistingLocal)
+                {
+                    keyAt[i] = id.ToString();
+                    continue;
+                }
+                if (item is null)
+                {
+                    // Local mode also accepts a direct ID. Unknown metadata stays
+                    // unknown: this transport descriptor is not added to the catalogue.
+                    item = new WorkshopItem(id, entry.Name, "Public Workshop details unavailable", "", 0,
+                        default, default, 0, [], entry.Manifest);
+                    lookupUnavailable.Add(entry.Name);
                 }
 
                 var key = id.ToString();
@@ -1202,6 +1382,7 @@ public sealed class Library : Observable
                     continue;
                 }
 
+                await steam.PrepareAsync(Paths.Mods, new Progress<string>(text => Status.Work("Setting up SteamCMD", text)));
                 var failure = await DownloadAsync(item, manifest, i, wanted.Count);
                 if (failure == SteamCmdOutput.VersionGone && item.Manifest is not 0 && item.Manifest != manifest)
                 {
@@ -1213,15 +1394,21 @@ public sealed class Library : Observable
                     keyAt[i] = key;
                     CountDownload(found.ContainsKey(key));
                 }
-                else problems.Add($"{item.Title} ({failure.TrimEnd('.')})");
+                else
+                {
+                    problems.Add($"{item.Title} ({failure.TrimEnd('.')})");
+                    unresolved.Add(new(i + 1, entry, failure));
+                }
             }
 
+            if (latest.Count > 0) await steam.PrepareAsync(Paths.Mods, new Progress<string>(text => Status.Work("Setting up SteamCMD", text)));
             var failures = await DownloadLatestAsync(latest);
             foreach (var (index, item) in latest)
             {
                 if (failures.GetValueOrDefault(item.Id) is { } failure)
                 {
                     problems.Add($"{item.Title} ({failure.TrimEnd('.')})");
+                    unresolved.Add(new(index + 1, wanted[index], failure));
                     continue;
                 }
                 keyAt[index] = item.Id.ToString();
@@ -1248,11 +1435,28 @@ public sealed class Library : Observable
         var notes = new List<string> { count == 1 ? $"{verb} 1 mod and switched it on." : $"{verb} {count} mods and switched them on in order." };
         if (newer.Count > 0) notes.Add($"Steam no longer has the saved version of {Names(newer)}, so {(newer.Count == 1 ? "it got" : "they got")} the latest.");
         if (steamVersion.Count > 0) notes.Add($"{Names(steamVersion)} {(steamVersion.Count == 1 ? "is a Steam subscription, so it stays" : "are Steam subscriptions, so they stay")} at Steam's version.");
-        if (problems.Count > 0) notes.Add($"Couldn't add {string.Join("; ", problems)}.");
+        if (lookupUnavailable.Count > 0) notes.Add($"Public Workshop details were unavailable for {Names(lookupUnavailable)}; used the shared IDs with your selected installation method.");
+        if (problems.Count > 0) notes.Add($"Couldn't add {string.Join("; ", problems)}. The entries remain in the requested setup; open their Workshop pages or retry.");
 
         var message = string.Join(" ", notes);
         if (problems.Count > 0 || newer.Count > 0 || steamVersion.Count > 0) Status.Warn(message);
         else Status.Say(message);
+        if (unresolved.Count > 0)
+        {
+            // Keep unresolved entries, names and manifests beyond this import session.
+            var file = Path.Combine(Paths.AppData, "unresolved-imports.json");
+            try { File.WriteAllText(file, JsonSerializer.Serialize(new UnresolvedSetup(wanted.ToList(), unresolved))); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            { Status.Warn("Couldn't save the unresolved import record: " + e.Message); }
+            UnresolvedImports?.Invoke(unresolved.OrderBy(r => r.Position).ToList(), wanted.ToList());
+        }
+        else
+        {
+            var file = Path.Combine(Paths.AppData, "unresolved-imports.json");
+            try { if (File.Exists(file)) File.Delete(file); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            { Status.Warn("Couldn't clear the previous unresolved import record: " + e.Message); }
+        }
         return true;
     }
 
@@ -1300,7 +1504,7 @@ public sealed class Library : Observable
 
     public void UpdateProfile(ProfileItem item)
     {
-        item.Profile = item.Profile with { Mods = [.. EnabledKeys] };
+        item.Profile = item.Profile with { Mods = [.. EnabledKeys], RequestedSetup = null };
         if (StoreProfiles()) Status.Say($"{item.Name} now has the {item.Profile.Mods.Count} mods that are switched on.");
     }
 
@@ -1331,6 +1535,11 @@ public sealed class Library : Observable
 
     public void ApplyProfile(ProfileItem item)
     {
+        if (item.Profile.RequestedSetup is { } requested)
+        {
+            _ = ApplySetupAsync(requested, "Matched", "Matched " + item.Name);
+            return;
+        }
         if (GameIsRunning())
         {
             Status.Warn("Close UBOAT first. Profiles can't be switched while the game or its launcher is open.");
@@ -1452,17 +1661,24 @@ public sealed class Library : Observable
 
     void SaveSteamOrder()
     {
-        if (!Settings.SyncSteamOrder) return;
-        var steamMods = Installed.Where(m => m.Source == ModSource.Steam && m.WorkshopId is not null).Select(m => (m.WorkshopId!.Value, m.Enabled)).ToList();
-        if (!SteamOrder.Save(steamMods)) return;
-
-        Settings.SteamOrderSaved = DateTime.UtcNow;
-        Settings.Save();
+        try
+        {
+            using var change = visibility.Begin(Installed.Select(m => new VisibilitySelection(m.Folder, m.Activation)).ToList(),
+                SteamLibrary.SubscriptionFiles().ToList(), Settings.SyncSteamOrder);
+            change.Apply(); change.Commit();
+            if (change.SteamChanged)
+            {
+                Settings.SteamOrderSaved = Settings.LauncherVisibilitySaved = DateTime.UtcNow;
+                Settings.Save();
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        { Status.Warn("Couldn't refresh Steam's launcher visibility: " + e.Message); }
     }
 
     async Task RestartSteamIfBehindAsync()
     {
-        if (!Settings.SyncSteamOrder) return;
+        if (!Settings.SyncSteamOrder && Settings.LauncherVisibilitySaved == default) return;
         SaveSteamOrder();
         if (SteamOrder.SteamStarted() is not { } started || started >= Settings.SteamOrderSaved) return;
 
@@ -1558,35 +1774,47 @@ public sealed class Library : Observable
     public void Rescan()
     {
         var found = Scan();
-        var merged = ModList.Merge(modList.SavedOrder(), modList.Enabled(), found.Keys);
+        var hidden = visibility.HiddenKeys(SteamLibrary.SubscriptionFiles().ToList());
+        var merged = MergeModFolders(found.Keys);
         var unchanged = merged.Count == Installed.Count && merged.Zip(Installed).All(pair =>
             pair.First.Key == pair.Second.Key
-            && pair.First.Enabled == pair.Second.Enabled
+            && ModActivationRules.FromSaved(pair.First.Enabled, hidden.Contains(pair.First.Key), found.GetValueOrDefault(pair.First.Key)?.Source ?? ModSource.Missing) == pair.Second.Activation
             && (found.GetValueOrDefault(pair.First.Key)?.Source ?? ModSource.Missing) == pair.Second.Source);
 
         if (!unchanged) Reload();
         _ = CheckGameLogAsync();
     }
 
-    static Dictionary<string, ModFolder> Scan() =>
-        ModFolder.Scan(Paths.Mods, SteamLibrary.WorkshopFolder())
+    Dictionary<string, ModFolder> Scan() =>
+        ModFolder.Scan(Paths.Mods, null)
+            .Concat(visibility.ParkedFolders())
+            .Concat(SteamLibrary.WorkshopFolders().SelectMany(folder => ModFolder.Scan("", folder)))
             .DistinctBy(m => m.Key, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(m => m.Key, StringComparer.OrdinalIgnoreCase);
 
     void Reload()
     {
         var found = Scan();
+        var hidden = visibility.HiddenKeys(SteamLibrary.SubscriptionFiles().ToList());
 
         Installed.Clear();
-        foreach (var (key, enabled) in ModList.Merge(modList.SavedOrder(), modList.Enabled(), found.Keys))
+        foreach (var (key, enabled) in MergeModFolders(found.Keys))
         {
             var folder = found.GetValueOrDefault(key) ?? ModFolder.Missing(key);
-            var mod = new InstalledMod(folder) { Enabled = enabled, Tile = Find(folder.WorkshopId), HasSettings = settingsFiles.ContainsKey(key) };
+            var state = ModActivationRules.FromSaved(enabled, hidden.Contains(key), folder.Source);
+            var mod = new InstalledMod(folder) { Enabled = state == ModActivation.On, IsHidden = state == ModActivation.Hidden, Tile = Find(folder.WorkshopId), HasSettings = settingsFiles.ContainsKey(key) };
             mod.RollbackNote = RollbackNote(mod);
             Installed.Add(mod);
         }
         Renumber();
         SyncTiles();
+    }
+
+    List<(string Key, bool Enabled)> MergeModFolders(IEnumerable<string> found)
+    {
+        var data = ModFolder.DataFolderKeys(Paths.Mods);
+        return ModList.Merge(modList.SavedOrder().Where(k => !data.Contains(k)).ToList(),
+            modList.Enabled().Where(k => !data.Contains(k)).ToList(), found);
     }
 
     void Renumber()
@@ -1600,6 +1828,8 @@ public sealed class Library : Observable
             1 => on == 1 ? "1 mod, switched on" : "1 mod, switched off",
             _ => $"{Installed.Count} mods, {(on == Installed.Count ? "all" : on == 0 ? "none" : on.ToString())} switched on",
         };
+        var hidden = Installed.Count(m => m.IsHidden);
+        if (hidden > 0) InstalledSummary += $", {hidden} hidden";
         var usable = Installed.Count(m => m.Source != ModSource.Missing);
         var usableOn = Installed.Count(m => m.Enabled && m.Source != ModSource.Missing);
         allOn = usable > 0 && usableOn == usable;
@@ -1608,7 +1838,11 @@ public sealed class Library : Observable
         UpdateIssues();
     }
 
-    public void ToggleAll() => SetAll(!allOn);
+    public void ToggleAll()
+    {
+        if (allOn) DisableAllMods();
+        else TurnOnAllMods();
+    }
 
     public async Task<OrderPlan?> BestOrderAsync()
     {

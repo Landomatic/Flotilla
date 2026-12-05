@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
+using Flotilla.Mods;
 
 namespace Flotilla.Steam;
 
@@ -20,21 +21,25 @@ public static class SteamLibrary
             : [];
     }
 
-    public static string? WorkshopFolder()
+    public static List<string> WorkshopFolders()
     {
         var steam = Root;
         var folders = Path.Combine(steam, "steamapps", "libraryfolders.vdf");
         string[] libraries = File.Exists(folders) ? [steam, .. LibraryPaths(File.ReadAllText(folders))] : [steam];
 
-        return libraries
-            .Select(library => Path.GetFullPath(Path.Combine(library, "steamapps", "workshop", "content", Workshop.AppId.ToString())))
-            .FirstOrDefault(Directory.Exists);
+        return WorkshopLocations.Find(libraries);
     }
 
-    public static Dictionary<ulong, ulong> Manifests() =>
-        WorkshopFolder() is { } folder
-            ? SteamCmd.Manifests(SteamCmd.ReadText(Path.Combine(folder, "..", "..", $"appworkshop_{Workshop.AppId}.acf")))
-            : [];
+    public static string? WorkshopFolder() => WorkshopFolders().FirstOrDefault();
+
+    public static Dictionary<ulong, ulong> Manifests()
+    {
+        var result = new Dictionary<ulong, ulong>();
+        foreach (var folder in WorkshopFolders())
+            foreach (var pair in SteamCmd.Manifests(SteamCmd.ReadText(Path.Combine(folder, "..", "..", $"appworkshop_{Workshop.AppId}.acf"))))
+                result.TryAdd(pair.Key, pair.Value);
+        return result;
+    }
 
     public static IEnumerable<string> LibraryPaths(string vdf) =>
         LibraryPath.Matches(vdf).Select(m => m.Groups[1].Value.Replace(@"\\", @"\"));

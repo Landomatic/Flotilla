@@ -96,9 +96,19 @@
                     <Button.ContextMenu>
                         <ContextMenu>
                             <MenuItem Header="Import a mod list file" Click="OnImport" IsEnabled="{Binding CanImport}"/>
+                            <MenuItem Header="Review unresolved imported mods" Click="OnReviewUnresolved"/>
+                            <MenuItem Header="Repair active Workshop installs" Click="OnRepairWorkshop" IsEnabled="{Binding CanImport}"/>
+                            <MenuItem Header="Copy profiles from regular Flotilla" Click="OnCopyRegularProfiles"/>
                             <MenuItem Header="Export the mods that are on to a file" Click="OnExport"/>
                             <Separator/>
-                            <MenuItem Header="Open the mods folder" Click="OnOpenFolder"/>
+                            <MenuItem Header="Hide all mods" Click="OnHideAll" IsEnabled="{Binding CanImport}" ToolTip="Disable and hide every available mod. Keeps subscriptions; parks local folders outside Mods."/>
+                            <MenuItem Header="Disable all mods" Click="OnDisableAll" IsEnabled="{Binding CanImport}" ToolTip="Turn active mods off. Already Hidden mods stay hidden."/>
+                            <MenuItem Header="Turn on all mods" Click="OnTurnOnAll" IsEnabled="{Binding CanImport}" ToolTip="Restore hidden mods and turn every available mod on. Missing or invalid entries are skipped."/>
+                            <MenuItem Header="Delete all managed mods…" Click="OnDeleteAll" IsEnabled="{Binding CanImport}"/>
+                            <Separator/>
+                            <MenuItem Header="Open local mods folder" Click="OnOpenFolder"/>
+                            <MenuItem Header="Open Workshop Folder" Click="OnOpenWorkshopFolder" ToolTip="Open UBOAT's Workshop repository detected from Steam's library records"/>
+                            <MenuItem Header="Open hidden local mods folder" Click="OnOpenHiddenFolder"/>
                             <MenuItem Header="Open the game log from your last game" Click="OnOpenLog"/>
                         </ContextMenu>
                     </Button.ContextMenu>
@@ -152,6 +162,28 @@
             </DockPanel.Style>
             <ToggleButton x:Name="HideOff" DockPanel.Dock="Right" Style="{StaticResource PillToggle}" Content="Hide switched-off mods"
                           Click="OnHideOff" ToolTip="Only show the mods that are switched on"/>
+            <Button x:Name="FiltersButton" DockPanel.Dock="Right" Style="{StaticResource Quiet}" Margin="0,0,14,0"
+                    Click="OnFilters" ToolTip="Filter this view by status and source. Does not change which mods are enabled.">
+                <TextBlock x:Name="FiltersLabel" Text="Filters"/>
+                <Button.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="Status">
+                            <MenuItem x:Name="StatusAll" Header="All" Tag="All" IsCheckable="True" Click="OnStatusFilter"/>
+                            <MenuItem x:Name="StatusOn" Header="On" Tag="On" IsCheckable="True" Click="OnStatusFilter"/>
+                            <MenuItem x:Name="StatusOff" Header="Off" Tag="Off" IsCheckable="True" Click="OnStatusFilter"/>
+                            <MenuItem x:Name="StatusHidden" Header="Hidden" Tag="Hidden" IsCheckable="True" Click="OnStatusFilter"/>
+                        </MenuItem>
+                        <MenuItem Header="Source">
+                            <MenuItem x:Name="SourceAll" Header="All" Tag="All" IsCheckable="True" Click="OnSourceFilter"/>
+                            <MenuItem x:Name="SourceLocal" Header="Local files" Tag="Local" IsCheckable="True" Click="OnSourceFilter" ToolTip="Manually installed local mods and older Flotilla downloads"/>
+                            <MenuItem x:Name="SourceWorkshop" Header="Workshop" Tag="Workshop" IsCheckable="True" Click="OnSourceFilter"/>
+                            <MenuItem x:Name="SourceMissing" Header="Missing files" Tag="Missing" IsCheckable="True" Click="OnSourceFilter"/>
+                        </MenuItem>
+                        <Separator/>
+                        <MenuItem Header="Show all mods (clear filters)" Click="OnClearFilters"/>
+                    </ContextMenu>
+                </Button.ContextMenu>
+            </Button>
             <TextBlock x:Name="Hint" VerticalAlignment="Center" FontSize="12.5" Foreground="{StaticResource Faint}" TextTrimming="CharacterEllipsis"/>
         </DockPanel>
 
@@ -206,8 +238,34 @@
                         <TextBlock x:Name="Number" Grid.Column="1" Text="{Binding Ordinal}" HorizontalAlignment="Right" VerticalAlignment="Center"
                                    FontFamily="{StaticResource Display}" FontWeight="SemiBold" FontSize="15" Foreground="{StaticResource Muted}"/>
 
-                        <ToggleButton Grid.Column="2" Style="{StaticResource Switch}" Margin="16,0,0,0" IsChecked="{Binding Enabled}" Click="OnToggle"
-                                      AutomationProperties.Name="{Binding Name}" ToolTip="Load this mod when UBOAT starts"/>
+                        <UniformGrid Grid.Column="2" Columns="3" Width="150" Height="28" Margin="16,0,0,0"
+                                     ToolTip="{Binding ActivationToolTip}" AutomationProperties.Name="{Binding ActivationToolTip}">
+                            <Button Content="Hidden" Tag="Hidden" Background="Black" Foreground="{StaticResource Soft}" Click="OnModState"
+                                    IsEnabled="{Binding CanHide}" ToolTip="{Binding ActivationToolTip}"
+                                    AutomationProperties.Name="Hide this mod from the launcher" AutomationProperties.HelpText="Disables the mod and keeps its files for restoration">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource ModStateButton}">
+                                        <Style.Triggers><DataTrigger Binding="{Binding IsHidden}" Value="True"><Setter Property="Opacity" Value="1"/><Setter Property="BorderThickness" Value="2"/></DataTrigger></Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                            <Button Content="Off" Tag="Off" Background="{StaticResource Muted}" Foreground="{StaticResource Bg}" Click="OnModState"
+                                    ToolTip="{Binding ActivationToolTip}" AutomationProperties.Name="Disable this mod and keep it listed in the launcher">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource ModStateButton}">
+                                        <Style.Triggers><DataTrigger Binding="{Binding IsOff}" Value="True"><Setter Property="Opacity" Value="1"/><Setter Property="BorderThickness" Value="2"/></DataTrigger></Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                            <Button Content="On" Tag="On" Background="{StaticResource Accent}" Foreground="{StaticResource OnAccent}" Click="OnModState"
+                                    IsEnabled="{Binding CanHide}" ToolTip="{Binding ActivationToolTip}" AutomationProperties.Name="Load this mod when UBOAT starts">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource ModStateButton}">
+                                        <Style.Triggers><DataTrigger Binding="{Binding Enabled}" Value="True"><Setter Property="Opacity" Value="1"/><Setter Property="BorderThickness" Value="2"/></DataTrigger></Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                        </UniformGrid>
 
                         <Grid x:Name="Thumb" Grid.Column="3" Width="96" Height="54" Margin="16,0">
                             <Border CornerRadius="{StaticResource RoundSmall}" Background="{StaticResource Chip}">

@@ -175,5 +175,5 @@ public static class ShareCodes
 
     public static string Display(string code) => $"FLT-{code}";
 
-    public static string Link(string code) => $"flotilla://setup/{code}";
+    public static string Link(string code) => $"flotilla-importtest://setup/{code}";
 }

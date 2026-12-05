@@ -27,6 +27,7 @@ public static class ErrorReports
 
     public static void Send(string report)
     {
+        if (Updater.IndependentBuild) return;
         if (!Sailors.Enabled) return;
         _ = Task.Run(async () =>
         {
@@ -36,6 +37,7 @@ public static class ErrorReports
 
     public static async Task SendPendingAsync()
     {
+        if (Updater.IndependentBuild) return;
         if (!Sailors.Enabled || !Directory.Exists(Pending)) return;
 
         foreach (var file in Directory.GetFiles(Pending, "*.txt").Take(10))

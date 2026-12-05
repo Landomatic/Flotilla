@@ -7,8 +7,8 @@ namespace Flotilla;
 
 public static class Links
 {
-    const string Pipe = "Flotilla.Links";
-    const string Scheme = "flotilla";
+    const string Pipe = "Flotilla.ImportTest.Links";
+    const string Scheme = "flotilla-importtest";
     public const string Handover = "--handover";
 
     static Mutex? single;
@@ -20,7 +20,7 @@ public static class Links
     public static bool TakeOver(string[] args)
     {
         Pending = args.FirstOrDefault(a => a.StartsWith(Scheme + ":", StringComparison.OrdinalIgnoreCase));
-        single = new Mutex(true, @"Local\Flotilla.Single", out var first);
+        single = new Mutex(true, @"Local\Flotilla.ImportTest.Single", out var first);
         if (first || args.Contains(Handover)) return true;
 
         try
@@ -55,17 +55,6 @@ public static class Links
 
     public static void Register()
     {
-        if (!Updater.CanReplaceItself || Environment.ProcessPath is not { } exe) return;
-        try
-        {
-            using var root = Registry.CurrentUser.CreateSubKey($@"Software\Classes\{Scheme}");
-            root.SetValue("", "URL:Flotilla setup");
-            root.SetValue("URL Protocol", "");
-            using var icon = root.CreateSubKey("DefaultIcon");
-            icon.SetValue("", $"\"{exe}\",0");
-            using var command = root.CreateSubKey(@"shell\open\command");
-            command.SetValue("", $"\"{exe}\" \"%1\"");
-        }
-        catch (Exception e) when (e is UnauthorizedAccessException or IOException or System.Security.SecurityException) { }
+        // Portable test edition does not register or replace any URI handler.
     }
 }

@@ -1,9 +1,14 @@
 ﻿using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Flotilla.Mods;
 
-public sealed record Profile(string Name, IReadOnlyList<string> Mods);
+public sealed record Profile(string Name, IReadOnlyList<string> Mods, IReadOnlyList<PackEntry>? RequestedSetup = null)
+{
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? ExtraData { get; init; }
+}
 
 public static class ProfileStore
 {

@@ -11,7 +11,7 @@ public static class ModPack
 
     public static string Write(IEnumerable<PackEntry> mods) => string.Join("\r\n",
     [
-        "# Flotilla mod list. Use Import in Flotilla to install these mods at these versions and switch them on.",
+        "# Flotilla mod list. Use Import to match the mods and load order. Steam subscriptions use Steam's version; older downloads may be unavailable.",
         "# Load order, top to bottom: Workshop ID (or folder name), version, name.",
         .. mods.Select(m => $"{m.Key}\t{(m.Manifest == 0 ? Latest : m.Manifest.ToString())}\t{Clean(m.Name)}"),
         "",

@@ -20,7 +20,7 @@ public partial class ModPage : UserControl
     public event Action? Closed;
     public event Action<ModTile>? InstallRequested;
     public event Action<string>? TagRequested;
-    public event Action<ModTile>? AuthorRequested;
+    public event Action<Steam.WorkshopCreator>? AuthorRequested;
     public event Action<ModTile>? OpenRequested;
     public event Action<ModTile, bool>? VoteRequested;
 
@@ -64,7 +64,12 @@ public partial class ModPage : UserControl
 
     void OnAuthor(object sender, RoutedEventArgs e)
     {
-        if (DataContext is ModTile tile) AuthorRequested?.Invoke(tile);
+        if (((FrameworkElement)sender).DataContext is Steam.WorkshopCreator creator) AuthorRequested?.Invoke(creator);
+    }
+
+    async void OnRefreshCreators(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is ModTile tile) await tile.LoadCreatorsAsync(fresh: true);
     }
 
     public string BackLabel

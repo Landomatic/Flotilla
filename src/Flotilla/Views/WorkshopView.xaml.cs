@@ -59,6 +59,9 @@ public partial class WorkshopView : UserControl
     bool favouritesOnly;
     ulong author;
     string authorName = "";
+    HashSet<ulong>? authorItems;
+    CancellationTokenSource? authorLookup;
+    string authorLookupNote = "";
     int columns = 4;
     HeroRow? hero;
     readonly DispatcherTimer rotate = new() { Interval = TimeSpan.FromSeconds(8) };
@@ -97,10 +100,28 @@ public partial class WorkshopView : UserControl
 
     public void ShowAuthor(ulong id, string name)
     {
+        authorLookup?.Cancel();
+        authorLookup = new CancellationTokenSource();
+        authorItems = null;
+        authorLookupNote = " · checking collaborations…";
         author = id;
         authorName = name;
         Refresh();
         Visuals.Find<ScrollViewer>(Rows)?.ScrollToTop();
+        _ = LoadAuthorItemsAsync(id, authorLookup.Token);
+    }
+
+    async Task LoadAuthorItemsAsync(ulong id, CancellationToken cancel)
+    {
+        try
+        {
+            var found = await Steam.WorkshopCreators.Shared.AuthorItemsAsync(id, cancel);
+            if (cancel.IsCancellationRequested || author != id) return;
+            authorItems = found;
+            authorLookupNote = found is null ? " · couldn't check collaborations" : "";
+            Refresh();
+        }
+        catch (OperationCanceledException) { }
     }
 
     public void ClearAuthor()
@@ -108,6 +129,9 @@ public partial class WorkshopView : UserControl
         if (author == 0) return;
 
         author = 0;
+        authorLookup?.Cancel();
+        authorItems = null;
+        authorLookupNote = "";
         Refresh();
         Visuals.Find<ScrollViewer>(Rows)?.ScrollToTop();
     }
@@ -205,7 +229,7 @@ public partial class WorkshopView : UserControl
         }
 
         var found = all.Where(t => t.Matches(query)
-            && (author == 0 || t.Item.Creator == author)
+            && (author == 0 || t.HasCreator(author) || authorItems?.Contains(t.Id) == true)
             && (!favouritesOnly || t.IsFavourite)
             && !(hideInstalled && t.State is TileState.Installed or TileState.Outdated or TileState.Subscribed));
         var tiles = (sort switch
@@ -219,7 +243,7 @@ public partial class WorkshopView : UserControl
         var rows = new List<object>();
         if (author != 0)
         {
-            rows.Add(new SectionRow($"Mods by {authorName}", tiles.Count == 1 ? "1 mod" : $"{tiles.Count:N0} mods", sort, hideInstalled, favouritesOnly, Clearable: true));
+            rows.Add(new SectionRow($"Mods by {authorName}", (tiles.Count == 1 ? "1 mod" : $"{tiles.Count:N0} mods") + authorLookupNote, sort, hideInstalled, favouritesOnly, Clearable: true));
         }
         else if (query.Length == 0)
         {
