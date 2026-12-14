@@ -1,12 +1,12 @@
-# Flotilla Import Test 0.1.17
+# Flotilla
 
-Flotilla manages UBOAT mods, load order, saved profiles, and shared setups. This Windows test build continues the work started by [Harry149](https://github.com/Harry149/Flotilla) and includes changes by [Landomatic](https://github.com/Landomatic). The source builds on Harry's commit `5063b95`.
+Flotilla manages UBOAT mods, load order, saved profiles, and shared setups. This Windows release continues the work started by [Harry149](https://github.com/Harry149/Flotilla) and includes changes by [Landomatic](https://github.com/Landomatic). The source builds on Harry's commit `5063b95`.
 
 ## Download and run
 
-Get the Windows x64 Easy-Start ZIP from [Releases](https://github.com/Landomatic/Flotilla/releases). Close the previous instance, extract the ZIP into a new folder, and run `Flotilla.ImportTest.exe`. The ZIP includes English and Turkish start guides. The app is self-contained.
+Get the Windows x64 Easy-Start ZIP from [Releases](https://github.com/Landomatic/Flotilla/releases). Close the previous instance, extract the ZIP into a new folder, and run `Flotilla.exe`. The ZIP includes English and Turkish start guides. The app is self-contained.
 
-The test app uses its existing Import Test settings and profiles. Regular Flotilla and Import Test share the game's active mod setup and Steam subscriptions.
+Flotilla 0.1.18 uses the settings and profiles from earlier Import Test builds. This release and Harry149's original app share the game's active mod setup and Steam subscriptions.
 
 ## Changes since 0.1.11
 

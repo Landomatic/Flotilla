@@ -16,7 +16,7 @@ var thread = new Thread(() =>
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         foreach (var part in new[] { "Sonar", "Icons", "Controls" })
             app.Resources.MergedDictionaries.Add(new ResourceDictionary
-            { Source = new Uri($"pack://application:,,,/Flotilla.ImportTest;component/Theme/{part}.xaml") });
+            { Source = new Uri($"pack://application:,,,/{typeof(InstalledView).Assembly.GetName().Name};component/Theme/{part}.xaml") });
         var parent = new MenuItem { Header = "Status", Style = (Style)app.FindResource(typeof(MenuItem)) };
         parent.Items.Add(new MenuItem { Header = "All" });
         parent.Measure(new Size(300, 80));

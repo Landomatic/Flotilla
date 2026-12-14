@@ -20,9 +20,9 @@ public partial class MainWindow : Window
     static readonly TourStep[] Tour =
     [
         new("IconSonar", "Welcome to Flotilla",
-            "Flotilla finds, installs and organises your UBOAT mods. This independent test version also helps you copy profiles, match a friend's setup and keep downloads in the right place. Take a quick look around, or bring this tour back later with F1.",
+            "Flotilla finds, installs and organises your UBOAT mods. It also helps you copy profiles, match a friend's setup and keep downloads in the right place. Take a quick look around, or bring this tour back later with F1.",
             [
-                "This version keeps its own settings and profiles. It shares the game's mod files and active setup with regular Flotilla, so make changes in one app at a time.",
+                "This release uses your existing settings and profiles from the earlier test builds. It shares the game's mod files and active setup with Harry149's original app, so make changes in one app at a time.",
                 "Switching mods or applying a profile saves the changes straight away. Play UBOAT starts the game; it isn't an Apply button.",
                 "Close UBOAT and its launcher before changing mods. Flotilla reminds you if you forget.",
             ]),
@@ -129,14 +129,14 @@ public partial class MainWindow : Window
                 "Right-click shows Roll back to the previous version only when this app has a backup record for that local download. Steam subscriptions and manual local mods don't have it.",
                 "Rollback tries to restore saved local files. If only a version record was saved, it attempts an older download, which may fail. It doesn't roll back the published Workshop item.",
                 "Flotilla doesn't intercept or back up Steam subscription updates. Keeping it open doesn't change that, and a share code can't give a friend your backup.",
-                "This test app keeps its own backups outside the Mods folder. Regular Flotilla's backups aren't copied here. A backup record alone isn't proof that a restore will succeed.",
+                "This release keeps its own backups outside the Mods folder. Backups from Harry149's app aren't copied here. A backup record alone isn't proof that a restore will succeed.",
             ], Page: "installed"),
         new("IconUpdate", "Staying up to date",
             "Flotilla checks the Workshop every time it starts.",
             [
                 "A dot next to Installed means updates are ready. Update all gets them in one go.",
                 "When update notes are available, pressing Update on a Flotilla download shows them before proceeding.",
-                "Steam keeps subscribed mods up to date. This independent test app doesn't update itself from official releases; replace its EXE when you want a newer test build.",
+                "Steam keeps subscribed mods up to date. Get new versions of this app from Landomatic's Flotilla repository.",
             ], Page: "installed"),
         new("IconGear", "Make it yours in Settings",
             "Settings holds the switches for everything Flotilla does in the background.",
@@ -144,7 +144,7 @@ public partial class MainWindow : Window
                 "The cache option checks for changed mods when you press Play UBOAT. Switching a profile saves its list without running that launch-time cache check.",
                 "Install the mods a mod needs, warn about mods made for another UBOAT version, and check the game log after you play.",
                 "Data folder points to UBOAT's user data, usually on C:. Leave it there if that's where your game keeps it; it isn't the Steam Workshop download folder.",
-                "Count me as a sailor is available in Settings. When enabled, it sends a random installation ID and this build's version to Flotilla's server every four minutes while open. Automatic error reports and official app updates remain disabled in this test version.",
+                "Count me as a sailor is available in Settings. When enabled, it sends a random installation ID and this build's version to Flotilla's server every four minutes while open. Automatic error reports and app updates are disabled.",
             ], Page: "settings"),
         new("IconPlay", "Ready to dive",
             "Press Play UBOAT in the sidebar to start the game through Steam with your mods.",
@@ -174,6 +174,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Title = $"Flotilla {Updater.Current}";
         DataContext = library;
         RestorePlacement();
 
@@ -756,7 +757,7 @@ public partial class MainWindow : Window
 
         var comparison = library.CompareSetup(setup);
         if (library.SharedSettingsNotApplied)
-            comparison += "\n\nThis code also includes mod settings files. This independent test edition imports the mod list only; those settings files will not be applied.";
+            comparison += "\n\nThis code also includes mod settings files. Flotilla can import the mod list. The settings files will not be applied.";
         var same = comparison.StartsWith("You already");
         var answer = await Ask($"Setup {ShareCodes.Display(code)}: {setup.Count} {(setup.Count == 1 ? "mod" : "mods")}",
             same ? comparison : $"{comparison}\n\nYour current setup is saved in History first, so you can go back to it.",
@@ -853,8 +854,8 @@ public partial class MainWindow : Window
     {
         if (Sailors.Enabled) _ = SailAsync();
         await Task.CompletedTask;
-        DownloadsText.Text = "IMPORT TEST 0.1.14";
-        Downloads.ToolTip = "Independent test build based on Harry149's older public source. This is not official Flotilla 1.3.3. Installs/imports still change your real Steam subscriptions and UBOAT load list.";
+        DownloadsText.Text = $"FLOTILLA {Updater.Current}";
+        Downloads.ToolTip = "Flotilla by Landomatic, based on Harry149's original app. Installs and imports update your Steam subscriptions and UBOAT load list.";
         Downloads.Visibility = Visibility.Visible;
     }
 
@@ -938,7 +939,7 @@ public partial class MainWindow : Window
     {
         if (Updater.IndependentBuild)
         {
-            if (manual) library.Status.Say("Official updates are disabled in the independent test edition. Replace this test build manually.");
+            if (manual) library.Status.Say("Download new versions manually from Landomatic's Flotilla repository.");
             return;
         }
         if (preparing) return;

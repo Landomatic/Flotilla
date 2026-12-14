@@ -9,7 +9,7 @@ public partial class CreditsView : UserControl
     public CreditsView()
     {
         InitializeComponent();
-        VersionText.Text = $"Flotilla Import Test {Updater.Current} — independent test build; original Flotilla by Harry149";
+        VersionText.Text = $"Flotilla {Updater.Current} · Original app by Harry149 · Maintained by Landomatic";
         IsVisibleChanged += (_, _) =>
         {
             if (!IsVisible || DataContext is not Library { Settings: var settings }) return;

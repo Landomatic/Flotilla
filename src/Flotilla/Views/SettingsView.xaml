@@ -156,7 +156,7 @@
                 <StackPanel>
                     <DockPanel Style="{StaticResource Option}">
                         <ToggleButton DockPanel.Dock="Right" Style="{StaticResource Switch}" VerticalAlignment="Top" Margin="0,2,0,0"
-                                      IsEnabled="False" ToolTip="Disabled in this independent test edition" IsChecked="{Binding Settings.CheckForUpdates}" Click="OnChanged" AutomationProperties.Name="Check for Flotilla updates when it starts"/>
+                                      IsEnabled="False" ToolTip="Unavailable in this release" IsChecked="{Binding Settings.CheckForUpdates}" Click="OnChanged" AutomationProperties.Name="Check for Flotilla updates when it starts"/>
                         <StackPanel>
                             <TextBlock Text="Check for Flotilla updates when it starts" Style="{StaticResource Label}"/>
                             <TextBlock x:Name="VersionText" Style="{StaticResource Hint}"/>
@@ -169,17 +169,17 @@
                     <Border Style="{StaticResource Rule}"/>
                     <DockPanel Style="{StaticResource Option}">
                         <ToggleButton DockPanel.Dock="Right" Style="{StaticResource Switch}" VerticalAlignment="Top" Margin="0,2,0,0"
-                                      ToolTip="Include this test build in Flotilla's sailor count while it is open" IsChecked="{Binding Settings.CountMe}" Click="OnCountMe" AutomationProperties.Name="Count me as a sailor"/>
+                                      ToolTip="Include this copy in Flotilla's sailor count while it is open" IsChecked="{Binding Settings.CountMe}" Click="OnCountMe" AutomationProperties.Name="Count me as a sailor"/>
                         <StackPanel>
                             <TextBlock Text="Count me as a sailor" Style="{StaticResource Label}"/>
                             <TextBlock Style="{StaticResource Hint}"
-                                       Text="When enabled, this test build sends Flotilla's server a random ID made on this PC and the app version every four minutes while open. Turning it off removes that ID from the count; the app can still read the public total. Counting does not send your name, Steam account or mod list."/>
+                                       Text="When enabled, Flotilla sends Flotilla's server a random ID made on this PC and the app version every four minutes while open. Turning it off removes that ID from the count; the app can still read the public total. Counting does not send your name, Steam account or mod list."/>
                         </StackPanel>
                     </DockPanel>
                     <Border Style="{StaticResource Rule}"/>
                     <DockPanel Style="{StaticResource Option}">
                         <ToggleButton DockPanel.Dock="Right" Style="{StaticResource Switch}" VerticalAlignment="Top" Margin="0,2,0,0"
-                                      IsEnabled="False" ToolTip="Disabled in this independent test edition" IsChecked="{Binding Settings.SendErrorReports}" Click="OnChanged" AutomationProperties.Name="Send Flotilla's error reports"/>
+                                      IsEnabled="False" ToolTip="Unavailable in this release" IsChecked="{Binding Settings.SendErrorReports}" Click="OnChanged" AutomationProperties.Name="Send Flotilla's error reports"/>
                         <StackPanel>
                             <TextBlock Text="Send Flotilla's error reports" Style="{StaticResource Label}"/>
                             <TextBlock Style="{StaticResource Hint}"
