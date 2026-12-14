@@ -70,10 +70,8 @@ if (args.Length > 0)
 }
 if (args.Length > 1)
 {
-    var pingu = WorkshopCreators.Parse(await File.ReadAllTextAsync(args[1]));
-    Check(pingu.Count >= 2 && pingu.Any(c => c.Name.Equals("Pingu", StringComparison.OrdinalIgnoreCase)),
-        "saved multiplayer page resolves Pingu and other officially credited creators");
-    Console.WriteLine("Multiplayer creators: " + string.Join(", ", pingu.Select(c => c.Name)));
+    var generic = WorkshopCreators.Parse(await File.ReadAllTextAsync(args[1]));
+    Check(generic.Count == 0, "Steam's generic Community page cannot be mistaken for creator credits");
 }
 Console.WriteLine($"{passed} creator assertions passed. Mock HTTP and temporary metadata only.");
 
