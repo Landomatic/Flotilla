@@ -7,9 +7,9 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>Flotilla</RootNamespace>
-    <Version>0.1.11</Version>
+    <Version>0.1.17</Version>
     <AssemblyName>Flotilla.ImportTest</AssemblyName>
-    <InformationalVersion>0.1.11-import-test</InformationalVersion>
+    <InformationalVersion>0.1.17-import-test</InformationalVersion>
     <Product>Flotilla Import Test — Independent Build</Product>
     <Description>Independent Flotilla import-location and Workshop repair test build</Description>
     <ApplicationIcon>Flotilla.ico</ApplicationIcon>

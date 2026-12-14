@@ -18,7 +18,8 @@
 
     <Window.Resources>
         <ContextMenu x:Key="ProfileMenu" x:Shared="False">
-            <MenuItem Header="View profile without switching" Click="OnProfilePreview"/>
+            <MenuItem Header="View Profile" Click="OnProfilePreview"/>
+            <MenuItem Header="Filter by these mods" Click="OnProfileFilter"/>
             <MenuItem Header="Switch to this profile" Click="OnProfileApply"/>
             <MenuItem Header="Save the mods that are on into it" Click="OnProfileUpdate"/>
             <MenuItem Header="Share it with a code" Click="OnProfileShare"/>
@@ -259,8 +260,29 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
 
-                    <TextBox x:Name="SearchBox" Style="{StaticResource Search}" Tag="Search mods" VerticalAlignment="Center"
-                             WindowChrome.IsHitTestVisibleInChrome="True" TextChanged="OnSearch" AutomationProperties.Name="Search mods"/>
+                    <DockPanel x:Name="SearchArea" VerticalAlignment="Center">
+                        <Button x:Name="ClearSearchButton" DockPanel.Dock="Right" Width="36" Height="36" Margin="6,0,0,0"
+                                Click="OnClearSearch" ToolTip="Clear search" AutomationProperties.Name="Clear search"
+                                WindowChrome.IsHitTestVisibleInChrome="True">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource GhostButton}">
+                                    <Setter Property="Padding" Value="0"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Text, ElementName=SearchBox}" Value="">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsChecked, ElementName=InstalledTab}" Value="False">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                            <Path Data="{StaticResource IconClose}" Style="{StaticResource Icon}" Width="12" Height="12"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                        </Button>
+                        <TextBox x:Name="SearchBox" Style="{StaticResource Search}" Tag="Search mods" VerticalAlignment="Center"
+                                 WindowChrome.IsHitTestVisibleInChrome="True" TextChanged="OnSearch" AutomationProperties.Name="Search mods"/>
+                    </DockPanel>
 
                     <StackPanel x:Name="Downloads" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center"
                                 Margin="16,0" Visibility="Collapsed" WindowChrome.IsHitTestVisibleInChrome="True" Background="Transparent"

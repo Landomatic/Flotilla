@@ -44,8 +44,9 @@ public partial class MainWindow : Window
             "Installed shows mods found in your configured Mods folder and Steam Workshop libraries. Mods without their files can also appear as missing.",
             [
                 "Each row has Hidden, Off and On. Black Hidden disables it and hides it from the launcher. Grey Off keeps it listed without loading. Teal On makes it visible and loads it.",
-                "Drag the dots on the left to change the load order. Check the authors' instructions when mods change the same things.",
+                "Drag the dots to change the load order, or click a mod's number, type its new position, and press Enter. The number refers to the full list, even when filtered.",
                 "Double-click a mod to open its page. Right-click it for its folder, its Workshop page, settings and other available actions.",
+                "The trash button asks before unsubscribing from a Steam Workshop mod. Steam removes its files after you confirm.",
             ], Page: "installed"),
         new("IconGear", "Warnings, fixes and settings",
             "Flotilla keeps an eye on your mods so you don't have to.",
@@ -59,13 +60,14 @@ public partial class MainWindow : Window
             [
                 "Hide switched-off mods shows the mods that are on. Filters lets you choose All, On, Off or Hidden, then Local files, Workshop or Missing files. Off means the middle position, not Hidden.",
                 "Combine them to see, for example, only switched-off local mods. Local files includes older Flotilla downloads.",
-                "Search checks every installed mod by name or ID, pausing your filters. Clear the search to get your filters back, or choose Show all mods to clear them.",
+                "Search checks every installed mod by name or ID, pausing your filters. Click × beside search to resume your filters, or choose Show all mods to clear them.",
             ], Page: "installed"),
         new("IconLayers", "Save setups as profiles",
             "A profile remembers which mods are on and their order, so you can keep one setup for a full overhaul and another for a lighter game.",
             [
                 "Turn on the mods you want, then press + next to Profiles in the sidebar.",
                 "Click a profile to preview its mod list. Nothing changes until you press Switch to this profile. Switching saves straight away and tries to install any missing mods.",
+                "Right-click a profile and choose View Profile to see the saved order, or Filter by these mods to narrow the Installed list without switching profiles.",
                 "Save your setup before joining a friend, then switch back afterward. The profile's mods turn on and become visible in order; the others turn off and stay installed. Profiles save the enabled list, not a full Hidden/Off snapshot.",
                 "A profile saves the enabled list, not a copy of every mod's files. Right-click it to share, update, rename, reorder or delete it.",
             ], Page: "installed"),
@@ -321,6 +323,12 @@ public partial class MainWindow : Window
         else Browse.Filter(SearchBox.Text);
     }
 
+    void OnClearSearch(object sender, RoutedEventArgs e)
+    {
+        SearchBox.Clear();
+        SearchBox.Focus();
+    }
+
     void SearchTag(string tag)
     {
         BrowseTab.IsChecked = true;
@@ -399,7 +407,7 @@ public partial class MainWindow : Window
         Reveal(SettingsPage, settings && open is null);
         Reveal(CreditsPage, credits && open is null);
         Reveal(Browse, !installed && !settings && !credits && open is null);
-        SearchBox.Visibility = (settings || credits) && open is null ? Visibility.Hidden : Visibility.Visible;
+        SearchArea.Visibility = (settings || credits) && open is null ? Visibility.Hidden : Visibility.Visible;
     }
 
     async void OfferRestart()
@@ -845,7 +853,7 @@ public partial class MainWindow : Window
     {
         if (Sailors.Enabled) _ = SailAsync();
         await Task.CompletedTask;
-        DownloadsText.Text = "IMPORT TEST 0.1.11";
+        DownloadsText.Text = "IMPORT TEST 0.1.14";
         Downloads.ToolTip = "Independent test build based on Harry149's older public source. This is not official Flotilla 1.3.3. Installs/imports still change your real Steam subscriptions and UBOAT load list.";
         Downloads.Visibility = Visibility.Visible;
     }
@@ -1106,6 +1114,17 @@ public partial class MainWindow : Window
         if (ProfileOf(sender) is { } item) library.ApplyProfile(item);
     }
 
+    void OnProfileFilter(object sender, RoutedEventArgs e)
+    {
+        if (ProfileOf(sender) is not { } item) return;
+        CloseMod();
+        InstalledTab.IsChecked = true;
+        clearingSearch = true;
+        SearchBox.Clear();
+        clearingSearch = false;
+        InstalledPage.SetProfileFilter(item);
+    }
+
     void OnProfilePreview(object sender, RoutedEventArgs e)
     {
         if (e.OriginalSource != sender || ProfileOf(sender) is not { } item) return;
@@ -1117,7 +1136,7 @@ public partial class MainWindow : Window
             var saved = item.Profile.RequestedSetup?.FirstOrDefault(m => m.Key.Equals(key, StringComparison.OrdinalIgnoreCase)
                 || ("steam:" + m.Key).Equals(key, StringComparison.OrdinalIgnoreCase));
             return new Views.ProfilePreviewRow(index + 1, installed?.Name ?? saved?.Name ?? key, key,
-                installed is null ? "Missing" : "Installed", installed?.Enabled == true ? "On" : "Off",
+                installed is not null, installed?.Activation.ToString() ?? "—",
                 installed?.Folder.Manifest?.Version ?? "Unknown");
         }).ToList();
         new Views.ProfilePreviewWindow(item.Name, rows, () => library.ApplyProfile(item)) { Owner = this }.Show();
@@ -1147,7 +1166,11 @@ public partial class MainWindow : Window
         if (ProfileOf(sender) is not { } item) return;
 
         var answer = await Ask($"Delete {item.Name}?", "Only the profile is deleted. Your mods stay installed, and the ones that are on stay on.", "Delete", danger: true);
-        if (answer is not null) library.DeleteProfile(item);
+        if (answer is not null)
+        {
+            library.DeleteProfile(item);
+            InstalledPage.ClearProfileFilter(item);
+        }
     }
 
     void OnProfileShare(object sender, RoutedEventArgs e)

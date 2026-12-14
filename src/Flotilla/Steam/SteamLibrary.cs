@@ -21,13 +21,35 @@ public static class SteamLibrary
             : [];
     }
 
-    public static List<string> WorkshopFolders()
+    static IEnumerable<string> Libraries()
     {
         var steam = Root;
         var folders = Path.Combine(steam, "steamapps", "libraryfolders.vdf");
-        string[] libraries = File.Exists(folders) ? [steam, .. LibraryPaths(File.ReadAllText(folders))] : [steam];
+        return File.Exists(folders) ? [steam, .. LibraryPaths(File.ReadAllText(folders))] : [steam];
+    }
 
-        return WorkshopLocations.Find(libraries);
+    public static List<string> WorkshopFolders() => WorkshopLocations.Find(Libraries());
+
+    internal static string? InstalledUboatVersion()
+    {
+        try { return InstalledUboatVersion(Libraries()); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    internal static string? InstalledUboatVersion(IEnumerable<string> libraries)
+    {
+        var versions = new List<string?>();
+        foreach (var library in libraries.Select(path => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path))).Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            var steamapps = Path.Combine(library, "steamapps");
+            var manifest = SteamCmd.ReadText(Path.Combine(steamapps, $"appmanifest_{Workshop.AppId}.acf"));
+            var name = Regex.Match(manifest, @"""installdir""\s+""([^""]+)""").Groups[1].Value;
+            if (name.Length == 0 || Path.GetFileName(name) != name || name is "." or "..") continue;
+            var game = Path.Combine(steamapps, "common", name);
+            if (!File.Exists(Path.Combine(game, "UBOAT.exe"))) continue;
+            versions.Add(UboatVersion.ReadPlayerSettings(Path.Combine(game, "UBOAT_Data", "globalgamemanagers")));
+        }
+        return versions.Count == 1 ? versions[0] : null;
     }
 
     public static string? WorkshopFolder() => WorkshopFolders().FirstOrDefault();

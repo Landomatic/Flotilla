@@ -106,7 +106,7 @@ public sealed class InstalledMod(ModFolder folder) : Observable
 
     public string RemoveTip => Source switch
     {
-        ModSource.Steam => "Unsubscribe in Steam",
+        ModSource.Steam => "Uninstall Steam Workshop mod",
         ModSource.Missing => "Remove from the list",
         _ => "Uninstall",
     };
