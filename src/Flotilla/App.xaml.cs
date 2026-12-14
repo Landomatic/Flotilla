@@ -29,6 +29,7 @@ public partial class App : Application
                 "Flotilla data upgrade", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         var settings = Settings.Load();
+        Flotilla.UI.AppLanguage.Current.Select(settings.Language);
         Flotilla.UI.Themes.Apply(this, settings.Theme);
         Links.Listen();
         Links.Register();

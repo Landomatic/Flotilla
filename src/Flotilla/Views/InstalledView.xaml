@@ -21,7 +21,7 @@
             </Grid.RowDefinitions>
 
             <StackPanel Grid.ColumnSpan="2" Orientation="Horizontal">
-                <TextBlock Text="{Binding Source='Installed', Converter={StaticResource Upper}}" FontFamily="{StaticResource Display}" FontStretch="{StaticResource DisplayStretch}" FontWeight="SemiBold" FontSize="32"/>
+                <TextBlock Text="{ui:Translate 'Installed'}" FontFamily="{StaticResource Display}" FontStretch="{StaticResource DisplayStretch}" FontWeight="SemiBold" FontSize="32"/>
                 <TextBlock Text="{Binding InstalledSummary}" Margin="14,0,0,7" VerticalAlignment="Bottom" Foreground="{StaticResource Muted}"/>
             </StackPanel>
 
@@ -36,29 +36,29 @@
                             </Style.Triggers>
                         </Style>
                     </WrapPanel.Style>
-                    <Button Style="{StaticResource Quiet}" Margin="0,0,20,0" Click="OnToggleAll" ToolTip="Switch every installed mod on, or every mod off. Mods you switch off stay installed.">
+                    <Button Style="{StaticResource Quiet}" Margin="0,0,20,0" Click="OnToggleAll" ToolTip="{ui:Translate &quot;Switch every installed mod on, or every mod off. Mods you switch off stay installed.&quot;}">
                         <StackPanel Orientation="Horizontal">
                             <Path Data="{StaticResource IconPower}" Style="{StaticResource Icon}" Width="13" Height="13" Margin="0,0,7,0"/>
                             <TextBlock Text="{Binding ToggleAllLabel}"/>
                         </StackPanel>
                     </Button>
-                    <Button Style="{StaticResource Quiet}" Margin="0,0,20,0" Click="OnBestOrder" ToolTip="Sorts the mods that are on by what they need and what they change, and shows you the new order first">
+                    <Button Style="{StaticResource Quiet}" Margin="0,0,20,0" Click="OnBestOrder" ToolTip="{ui:Translate &quot;Sorts the mods that are on by what they need and what they change, and shows you the new order first&quot;}">
                         <StackPanel Orientation="Horizontal">
                             <Path Data="{StaticResource IconSort}" Style="{StaticResource Icon}" Width="13" Height="13" Margin="0,0,7,0"/>
-                            <TextBlock Text="Find best load order"/>
+                            <TextBlock Text="{ui:Translate &quot;Find best load order&quot;}"/>
                             <ContentControl Style="{StaticResource BetaChip}"/>
                         </StackPanel>
                     </Button>
-                    <Button Style="{StaticResource Quiet}" Margin="0,0,20,0" Click="OnHistory" ToolTip="Go back to how your mods were set up earlier">
+                    <Button Style="{StaticResource Quiet}" Margin="0,0,20,0" Click="OnHistory" ToolTip="{ui:Translate &quot;Go back to how your mods were set up earlier&quot;}">
                         <StackPanel Orientation="Horizontal">
                             <Path Data="{StaticResource IconClock}" Style="{StaticResource Icon}" Width="13" Height="13" Margin="0,0,7,0"/>
-                            <TextBlock Text="History"/>
+                            <TextBlock Text="{ui:Translate &quot;History&quot;}"/>
                         </StackPanel>
                     </Button>
-                    <Button Style="{StaticResource Quiet}" Margin="0,0,20,0" Click="OnFindBroken" ToolTip="A few quick tests to find which mod causes a problem">
+                    <Button Style="{StaticResource Quiet}" Margin="0,0,20,0" Click="OnFindBroken" ToolTip="{ui:Translate &quot;A few quick tests to find which mod causes a problem&quot;}">
                         <StackPanel Orientation="Horizontal">
                             <Path Data="{StaticResource IconSearch}" Style="{StaticResource Icon}" Width="13" Height="13" Margin="0,0,7,0"/>
-                            <TextBlock Text="Find a broken mod"/>
+                            <TextBlock Text="{ui:Translate &quot;Find a broken mod&quot;}"/>
                             <ContentControl Style="{StaticResource BetaChip}"/>
                         </StackPanel>
                     </Button>
@@ -66,7 +66,7 @@
             </StackPanel>
 
             <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="24,12,0,0">
-                <Button Margin="0,0,10,0" Click="OnUpdateAll" Content="{Binding UpdateCount}" ContentStringFormat="Update all ({0})">
+                <Button Margin="0,0,10,0" Click="OnUpdateAll" Content="{Binding UpdateAllLabel}">
                     <Button.Style>
                         <Style TargetType="Button" BasedOn="{StaticResource Primary}">
                             <Style.Triggers>
@@ -78,37 +78,37 @@
                     </Button.Style>
                 </Button>
                 <Button Style="{StaticResource GhostButton}" Margin="0,0,10,0" Click="OnShare"
-                        ToolTip="Get a code or link for the mods that are on, so friends can match your setup">
+                        ToolTip="{ui:Translate &quot;Get a code or link for the mods that are on, so friends can match your setup&quot;}">
                     <StackPanel Orientation="Horizontal">
                         <Path Data="{StaticResource IconExport}" Style="{StaticResource Icon}" Width="14" Height="14" Margin="0,0,9,0"/>
-                        <TextBlock Text="{Binding Source='Share', Converter={StaticResource Upper}}"/>
+                        <TextBlock Text="{ui:Translate 'Share'}"/>
                     </StackPanel>
                 </Button>
                 <Button Style="{StaticResource GhostButton}" Margin="0,0,10,0" Click="OnUseCode" IsEnabled="{Binding CanImport}"
-                        ToolTip="Use a friend's share code to match their setup, or see how yours differs">
+                        ToolTip="{ui:Translate &quot;Use a friend's share code to match their setup, or see how yours differs&quot;}">
                     <StackPanel Orientation="Horizontal">
                         <Path Data="{StaticResource IconDownload}" Style="{StaticResource Icon}" Width="14" Height="14" Margin="0,0,9,0"/>
-                        <TextBlock Text="{Binding Source='Use a code', Converter={StaticResource Upper}}"/>
+                        <TextBlock Text="{ui:Translate 'Use a code'}"/>
                     </StackPanel>
                 </Button>
-                <Button x:Name="MoreButton" Style="{StaticResource GhostButton}" Padding="12,0" Click="OnMore" AutomationProperties.Name="More">
+                <Button x:Name="MoreButton" Style="{StaticResource GhostButton}" Padding="12,0" Click="OnMore" AutomationProperties.Name="{ui:Translate 'More'}">
                     <Path Data="{StaticResource IconMore}" Style="{StaticResource Icon}" Width="16" Height="4" StrokeThickness="2.6"/>
                     <Button.ContextMenu>
                         <ContextMenu>
-                            <MenuItem Header="Import a mod list file" Click="OnImport" IsEnabled="{Binding CanImport}"/>
-                            <MenuItem Header="Review unresolved imported mods" Click="OnReviewUnresolved"/>
-                            <MenuItem Header="Repair active Workshop installs" Click="OnRepairWorkshop" IsEnabled="{Binding CanImport}"/>
-                            <MenuItem Header="Export the mods that are on to a file" Click="OnExport"/>
+                            <MenuItem Header="{ui:Translate 'Import a mod list file'}" Click="OnImport" IsEnabled="{Binding CanImport}"/>
+                            <MenuItem Header="{ui:Translate 'Review unresolved imported mods'}" Click="OnReviewUnresolved"/>
+                            <MenuItem Header="{ui:Translate 'Repair active Workshop installs'}" Click="OnRepairWorkshop" IsEnabled="{Binding CanImport}"/>
+                            <MenuItem Header="{ui:Translate 'Export the mods that are on to a file'}" Click="OnExport"/>
                             <Separator/>
-                            <MenuItem Header="Hide all mods" Click="OnHideAll" IsEnabled="{Binding CanImport}" ToolTip="Disable and hide every available mod. Keeps subscriptions; parks local folders outside Mods."/>
-                            <MenuItem Header="Disable all mods" Click="OnDisableAll" IsEnabled="{Binding CanImport}" ToolTip="Turn active mods off. Already Hidden mods stay hidden."/>
-                            <MenuItem Header="Turn on all mods" Click="OnTurnOnAll" IsEnabled="{Binding CanImport}" ToolTip="Restore hidden mods and turn every available mod on. Missing or invalid entries are skipped."/>
-                            <MenuItem Header="Delete all managed mods…" Click="OnDeleteAll" IsEnabled="{Binding CanImport}"/>
+                            <MenuItem Header="{ui:Translate 'Hide all mods'}" Click="OnHideAll" IsEnabled="{Binding CanImport}" ToolTip="{ui:Translate &quot;Disable and hide every available mod. Keeps subscriptions; parks local folders outside Mods.&quot;}"/>
+                            <MenuItem Header="{ui:Translate 'Disable all mods'}" Click="OnDisableAll" IsEnabled="{Binding CanImport}" ToolTip="{ui:Translate &quot;Turn active mods off. Already Hidden mods stay hidden.&quot;}"/>
+                            <MenuItem Header="{ui:Translate 'Turn on all mods'}" Click="OnTurnOnAll" IsEnabled="{Binding CanImport}" ToolTip="{ui:Translate &quot;Restore hidden mods and turn every available mod on. Missing or invalid entries are skipped.&quot;}"/>
+                            <MenuItem Header="{ui:Translate 'Delete all managed mods…'}" Click="OnDeleteAll" IsEnabled="{Binding CanImport}"/>
                             <Separator/>
-                            <MenuItem Header="Open local mods folder" Click="OnOpenFolder"/>
-                            <MenuItem Header="Open Workshop Folder" Click="OnOpenWorkshopFolder" ToolTip="Open UBOAT's Workshop repository detected from Steam's library records"/>
-                            <MenuItem Header="Open hidden local mods folder" Click="OnOpenHiddenFolder"/>
-                            <MenuItem Header="Open the game log from your last game" Click="OnOpenLog"/>
+                            <MenuItem Header="{ui:Translate 'Open local mods folder'}" Click="OnOpenFolder"/>
+                            <MenuItem Header="{ui:Translate 'Open Workshop Folder'}" Click="OnOpenWorkshopFolder" ToolTip="{ui:Translate &quot;Open UBOAT's Workshop repository detected from Steam's library records&quot;}"/>
+                            <MenuItem Header="{ui:Translate 'Open hidden local mods folder'}" Click="OnOpenHiddenFolder"/>
+                            <MenuItem Header="{ui:Translate 'Open the game log from your last game'}" Click="OnOpenLog"/>
                         </ContextMenu>
                     </Button.ContextMenu>
                 </Button>
@@ -132,18 +132,18 @@
                         <TextBlock Text="{Binding BisectClue}" FontSize="13" LineHeight="19" TextWrapping="Wrap" Foreground="{StaticResource Warn}"/>
                     </DockPanel>
                     <WrapPanel Margin="0,12,0,0">
-                        <Button Style="{StaticResource Primary}" Height="34" Margin="0,0,10,6" Click="OnBisectPlay" Content="Play UBOAT"/>
-                        <Button x:Name="StillBroken" Style="{StaticResource GhostButton}" Height="34" Margin="0,0,10,6" Click="OnStillBroken" Content="It still happens"/>
-                        <Button x:Name="Fixed" Style="{StaticResource GhostButton}" Height="34" Margin="0,0,10,6" Click="OnFixed" Content="It's fixed"/>
-                        <Button x:Name="KeepOff" Style="{StaticResource GhostButton}" Height="34" Margin="0,0,10,6" Click="OnKeepOff" Content="Keep it off"/>
-                        <Button Style="{StaticResource Quiet}" Height="34" Margin="4,0,14,6" Click="OnUndoBisect" ToolTip="Go back to the test before your last answer"
+                        <Button Style="{StaticResource Primary}" Height="34" Margin="0,0,10,6" Click="OnBisectPlay" Content="{ui:Translate 'Play UBOAT'}"/>
+                        <Button x:Name="StillBroken" Style="{StaticResource GhostButton}" Height="34" Margin="0,0,10,6" Click="OnStillBroken" Content="{ui:Translate &quot;It still happens&quot;}"/>
+                        <Button x:Name="Fixed" Style="{StaticResource GhostButton}" Height="34" Margin="0,0,10,6" Click="OnFixed" Content="{ui:Translate &quot;It's fixed&quot;}"/>
+                        <Button x:Name="KeepOff" Style="{StaticResource GhostButton}" Height="34" Margin="0,0,10,6" Click="OnKeepOff" Content="{ui:Translate &quot;Keep it off&quot;}"/>
+                        <Button Style="{StaticResource Quiet}" Height="34" Margin="4,0,14,6" Click="OnUndoBisect" ToolTip="{ui:Translate &quot;Go back to the test before your last answer&quot;}"
                                 Visibility="{Binding CanUndoBisect, Converter={StaticResource Visible}}">
                             <StackPanel Orientation="Horizontal">
                                 <Path Data="{StaticResource IconBack}" Style="{StaticResource Icon}" Width="13" Height="13" Margin="0,0,7,0"/>
-                                <TextBlock Text="Undo last answer"/>
+                                <TextBlock Text="{ui:Translate &quot;Undo last answer&quot;}"/>
                             </StackPanel>
                         </Button>
-                        <Button Style="{StaticResource Quiet}" Height="34" Margin="4,0,0,6" Click="OnStopBisect" Content="Stop and put everything back"/>
+                        <Button Style="{StaticResource Quiet}" Height="34" Margin="4,0,0,6" Click="OnStopBisect" Content="{ui:Translate &quot;Stop and put everything back&quot;}"/>
                     </WrapPanel>
                 </StackPanel>
             </DockPanel>
@@ -152,7 +152,7 @@
         <StackPanel Grid.Row="2" Margin="30,0,20,10">
             <Button x:Name="ProfileFilterButton" Style="{StaticResource Quiet}" HorizontalAlignment="Left"
                     Margin="0,0,0,6" Visibility="Collapsed" Click="OnClearProfileFilter"
-                    AutomationProperties.Name="Clear profile filter" ToolTip="Clear profile filter"/>
+                    AutomationProperties.Name="{ui:Translate 'Clear profile filter'}" ToolTip="{ui:Translate 'Clear profile filter'}"/>
             <DockPanel>
                 <DockPanel.Style>
                     <Style TargetType="DockPanel">
@@ -163,28 +163,28 @@
                         </Style.Triggers>
                     </Style>
                 </DockPanel.Style>
-                <ToggleButton x:Name="HideOff" DockPanel.Dock="Right" Style="{StaticResource PillToggle}" Content="Hide switched-off mods"
-                              Click="OnHideOff" ToolTip="Only show the mods that are switched on"/>
+                <ToggleButton x:Name="HideOff" DockPanel.Dock="Right" Style="{StaticResource PillToggle}" Content="{ui:Translate 'Hide switched-off mods'}"
+                              Click="OnHideOff" ToolTip="{ui:Translate &quot;Only show the mods that are switched on&quot;}"/>
                 <Button x:Name="FiltersButton" DockPanel.Dock="Right" Style="{StaticResource Quiet}" Margin="0,0,14,0"
                         Click="OnFilters">
-                    <TextBlock x:Name="FiltersLabel" Text="Filters" MaxWidth="260" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="FiltersLabel" Text="{ui:Translate 'Filters'}" MaxWidth="260" TextTrimming="CharacterEllipsis"/>
                     <Button.ContextMenu>
                         <ContextMenu>
-                            <MenuItem Header="Status">
-                                <MenuItem x:Name="StatusAll" Header="All" Tag="All" IsCheckable="True" Click="OnStatusFilter"/>
-                                <MenuItem x:Name="StatusOn" Header="On" Tag="On" IsCheckable="True" Click="OnStatusFilter"/>
-                                <MenuItem x:Name="StatusOff" Header="Off" Tag="Off" IsCheckable="True" Click="OnStatusFilter"/>
-                                <MenuItem x:Name="StatusHidden" Header="Hidden" Tag="Hidden" IsCheckable="True" Click="OnStatusFilter"/>
+                            <MenuItem Header="{ui:Translate 'Status'}">
+                                <MenuItem x:Name="StatusAll" Header="{ui:Translate 'All'}" Tag="All" IsCheckable="True" Click="OnStatusFilter"/>
+                                <MenuItem x:Name="StatusOn" Header="{ui:Translate 'On'}" Tag="On" IsCheckable="True" Click="OnStatusFilter"/>
+                                <MenuItem x:Name="StatusOff" Header="{ui:Translate 'Off'}" Tag="Off" IsCheckable="True" Click="OnStatusFilter"/>
+                                <MenuItem x:Name="StatusHidden" Header="{ui:Translate 'Hidden'}" Tag="Hidden" IsCheckable="True" Click="OnStatusFilter"/>
                             </MenuItem>
-                            <MenuItem Header="Source">
-                                <MenuItem x:Name="SourceAll" Header="All" Tag="All" IsCheckable="True" Click="OnSourceFilter"/>
-                                <MenuItem x:Name="SourceLocal" Header="Local files" Tag="Local" IsCheckable="True" Click="OnSourceFilter" ToolTip="Manually installed local mods and older Flotilla downloads"/>
-                                <MenuItem x:Name="SourceWorkshop" Header="Workshop" Tag="Workshop" IsCheckable="True" Click="OnSourceFilter"/>
-                                <MenuItem x:Name="SourceMissing" Header="Missing files" Tag="Missing" IsCheckable="True" Click="OnSourceFilter"/>
+                            <MenuItem Header="{ui:Translate 'Source'}">
+                                <MenuItem x:Name="SourceAll" Header="{ui:Translate 'All'}" Tag="All" IsCheckable="True" Click="OnSourceFilter"/>
+                                <MenuItem x:Name="SourceLocal" Header="{ui:Translate 'Local files'}" Tag="Local" IsCheckable="True" Click="OnSourceFilter" ToolTip="{ui:Translate &quot;Manually installed local mods and older Flotilla downloads&quot;}"/>
+                                <MenuItem x:Name="SourceWorkshop" Header="{ui:Translate 'Workshop'}" Tag="Workshop" IsCheckable="True" Click="OnSourceFilter"/>
+                                <MenuItem x:Name="SourceMissing" Header="{ui:Translate 'Missing files'}" Tag="Missing" IsCheckable="True" Click="OnSourceFilter"/>
                             </MenuItem>
                             <Separator/>
-                            <MenuItem x:Name="ClearProfileFilterMenu" Header="Clear profile filter" Visibility="Collapsed" Click="OnClearProfileFilter"/>
-                            <MenuItem Header="Show all mods (clear filters)" Click="OnClearFilters"/>
+                            <MenuItem x:Name="ClearProfileFilterMenu" Header="{ui:Translate 'Clear profile filter'}" Visibility="Collapsed" Click="OnClearProfileFilter"/>
+                            <MenuItem Header="{ui:Translate 'Show all mods (clear filters)'}" Click="OnClearFilters"/>
                         </ContextMenu>
                     </Button.ContextMenu>
                 </Button>
@@ -204,22 +204,22 @@
                     <Grid x:Name="RowRoot" Height="72" Background="Transparent">
                         <Grid.ContextMenu>
                             <ContextMenu>
-                                <MenuItem Header="Open mod page" Click="OnOpenPage"
+                                <MenuItem Header="{ui:Translate 'Open mod page'}" Click="OnOpenPage"
                                           Visibility="{Binding WorkshopId, Converter={StaticResource VisibleWhenSet}}"/>
-                                <MenuItem Header="Open its folder" Click="OnOpenModFolder"
+                                <MenuItem Header="{ui:Translate 'Open its folder'}" Click="OnOpenModFolder"
                                           Visibility="{Binding Folder.Path, Converter={StaticResource VisibleWhenSet}}"/>
-                                <MenuItem Header="View on the Workshop" Click="OnOpenWorkshop"
+                                <MenuItem Header="{ui:Translate 'View on the Workshop'}" Click="OnOpenWorkshop"
                                           Visibility="{Binding WorkshopId, Converter={StaticResource VisibleWhenSet}}"/>
-                                <MenuItem Header="Mod settings" Click="OnModSettings"
+                                <MenuItem Header="{ui:Translate 'Mod settings'}" Click="OnModSettings"
                                           Visibility="{Binding HasSettings, Converter={StaticResource Visible}}"/>
-                                <MenuItem Header="Roll back to the previous version" Click="OnRollBack" ToolTip="{Binding RollbackNote}"
+                                <MenuItem Header="{ui:Translate 'Roll back to the previous version'}" Click="OnRollBack" ToolTip="{Binding RollbackNote}"
                                           Visibility="{Binding RollbackNote, Converter={StaticResource VisibleWhenSet}}"/>
                                 <Separator/>
-                                <MenuItem Header="Move to top" Click="OnMoveTop"/>
-                                <MenuItem Header="Move to position…" Click="OnMoveToPosition"/>
-                                <MenuItem Header="Move to bottom" Click="OnMoveBottom"/>
+                                <MenuItem Header="{ui:Translate 'Move to top'}" Click="OnMoveTop"/>
+                                <MenuItem Header="{ui:Translate 'Move to position…'}" Click="OnMoveToPosition"/>
+                                <MenuItem Header="{ui:Translate 'Move to bottom'}" Click="OnMoveBottom"/>
                                 <Separator/>
-                                <MenuItem Header="{Binding RemoveTip}" Click="OnRemoveNow"/>
+                                <MenuItem Header="{ui:Translate RemoveTip, IsPath=True}" Click="OnRemoveNow"/>
                             </ContextMenu>
                         </Grid.ContextMenu>
                         <Grid.ColumnDefinitions>
@@ -235,7 +235,7 @@
                         </Grid.ColumnDefinitions>
 
                         <Border x:Name="Grip" Background="Transparent" Cursor="SizeAll"
-                                ToolTip="Drag to change the load order. Alt with the arrow keys works too."
+                                ToolTip="{ui:Translate &quot;Drag to change the load order. Alt with the arrow keys works too.&quot;}"
                                 PreviewMouseLeftButtonDown="OnGripDown" MouseMove="OnGripMove"
                                 MouseLeftButtonUp="OnGripUp" LostMouseCapture="OnGripLost">
                             <Path x:Name="GripDots" Data="{StaticResource IconGrip}" Fill="{StaticResource Faint}" Width="7" Height="12" Stretch="Uniform"
@@ -245,14 +245,14 @@
                         <Border Grid.Column="1" Background="Transparent">
                             <Border.ContextMenu>
                                 <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
-                                    <MenuItem Header="Move to position…" Click="OnMoveToPosition"/>
+                                    <MenuItem Header="{ui:Translate 'Move to position…'}" Click="OnMoveToPosition"/>
                                 </ContextMenu>
                             </Border.ContextMenu>
                             <TextBox x:Name="Number" Text="{Binding Ordinal, Mode=OneWay}" TextAlignment="Center"
                                      VerticalAlignment="Center" Height="26" MaxLength="10"
                                      FontFamily="{StaticResource Display}" FontWeight="SemiBold" FontSize="15"
-                                     ToolTip="Click, enter a position in the full load order, and press Enter"
-                                     AutomationProperties.Name="Load order position"
+                                     ToolTip="{ui:Translate &quot;Click, enter a position in the full load order, and press Enter&quot;}"
+                                     AutomationProperties.Name="{ui:Translate &quot;Load order position&quot;}"
                                      PreviewMouseLeftButtonDown="OnPositionClick" GotKeyboardFocus="OnPositionFocus"
                                      LostKeyboardFocus="OnPositionBlur" PreviewKeyDown="OnPositionKey">
                                 <TextBox.Style>
@@ -290,26 +290,26 @@
                         </Border>
 
                         <UniformGrid Grid.Column="2" Columns="3" Width="150" Height="28" Margin="16,0,0,0"
-                                     ToolTip="{Binding ActivationToolTip}" AutomationProperties.Name="{Binding ActivationToolTip}">
-                            <Button Content="Hidden" Tag="Hidden" Background="Black" Foreground="{StaticResource Soft}" Click="OnModState"
-                                    IsEnabled="{Binding CanHide}" ToolTip="{Binding ActivationToolTip}"
-                                    AutomationProperties.Name="Hide this mod from the launcher" AutomationProperties.HelpText="Disables the mod and keeps its files for restoration">
+                                     ToolTip="{ui:Translate ActivationToolTip, IsPath=True}" AutomationProperties.Name="{ui:Translate ActivationToolTip, IsPath=True}">
+                            <Button Content="{ui:Translate 'Hidden'}" Tag="Hidden" Background="Black" Foreground="{StaticResource Soft}" Click="OnModState"
+                                    IsEnabled="{Binding CanHide}" ToolTip="{ui:Translate ActivationToolTip, IsPath=True}"
+                                    AutomationProperties.Name="{ui:Translate &quot;Hide this mod from the launcher&quot;}" AutomationProperties.HelpText="{ui:Translate 'Disables the mod and keeps its files for restoration'}">
                                 <Button.Style>
                                     <Style TargetType="Button" BasedOn="{StaticResource ModStateButton}">
                                         <Style.Triggers><DataTrigger Binding="{Binding IsHidden}" Value="True"><Setter Property="Opacity" Value="1"/><Setter Property="BorderThickness" Value="2"/></DataTrigger></Style.Triggers>
                                     </Style>
                                 </Button.Style>
                             </Button>
-                            <Button Content="Off" Tag="Off" Background="{StaticResource Muted}" Foreground="{StaticResource Bg}" Click="OnModState"
-                                    ToolTip="{Binding ActivationToolTip}" AutomationProperties.Name="Disable this mod and keep it listed in the launcher">
+                            <Button Content="{ui:Translate 'Off'}" Tag="Off" Background="{StaticResource Muted}" Foreground="{StaticResource Bg}" Click="OnModState"
+                                    ToolTip="{ui:Translate ActivationToolTip, IsPath=True}" AutomationProperties.Name="{ui:Translate &quot;Disable this mod and keep it listed in the launcher&quot;}">
                                 <Button.Style>
                                     <Style TargetType="Button" BasedOn="{StaticResource ModStateButton}">
                                         <Style.Triggers><DataTrigger Binding="{Binding IsOff}" Value="True"><Setter Property="Opacity" Value="1"/><Setter Property="BorderThickness" Value="2"/></DataTrigger></Style.Triggers>
                                     </Style>
                                 </Button.Style>
                             </Button>
-                            <Button Content="On" Tag="On" Background="{StaticResource Accent}" Foreground="{StaticResource OnAccent}" Click="OnModState"
-                                    IsEnabled="{Binding CanHide}" ToolTip="{Binding ActivationToolTip}" AutomationProperties.Name="Load this mod when UBOAT starts">
+                            <Button Content="{ui:Translate 'On'}" Tag="On" Background="{StaticResource Accent}" Foreground="{StaticResource OnAccent}" Click="OnModState"
+                                    IsEnabled="{Binding CanHide}" ToolTip="{ui:Translate ActivationToolTip, IsPath=True}" AutomationProperties.Name="{ui:Translate &quot;Load this mod when UBOAT starts&quot;}">
                                 <Button.Style>
                                     <Style TargetType="Button" BasedOn="{StaticResource ModStateButton}">
                                         <Style.Triggers><DataTrigger Binding="{Binding Enabled}" Value="True"><Setter Property="Opacity" Value="1"/><Setter Property="BorderThickness" Value="2"/></DataTrigger></Style.Triggers>
@@ -346,16 +346,16 @@
 
                         <StackPanel Grid.Column="5" Orientation="Horizontal" VerticalAlignment="Center">
                             <Button Style="{StaticResource GhostButton}" Height="30" Padding="14,0" FontSize="13" Margin="0,0,14,0"
-                                    Content="Fix" Click="OnFix" ToolTip="Sorts out the problem in the note under its name"
+                                    Content="{ui:Translate &quot;Fix&quot;}" Click="OnFix" ToolTip="{ui:Translate &quot;Sorts out the problem in the note under its name&quot;}"
                                     Visibility="{Binding CanFix, Converter={StaticResource Visible}}"/>
-                            <Button x:Name="Gear" Style="{StaticResource IconButton}" Margin="0,0,10,0" Opacity="0.45" Click="OnModSettings" ToolTip="Mod settings"
-                                    AutomationProperties.Name="Mod settings" Visibility="{Binding HasSettings, Converter={StaticResource Visible}}">
+                            <Button x:Name="Gear" Style="{StaticResource IconButton}" Margin="0,0,10,0" Opacity="0.45" Click="OnModSettings" ToolTip="{ui:Translate 'Mod settings'}"
+                                    AutomationProperties.Name="{ui:Translate 'Mod settings'}" Visibility="{Binding HasSettings, Converter={StaticResource Visible}}">
                                 <Path Data="{StaticResource IconGear}" Style="{StaticResource Icon}" Width="15" Height="15"/>
                             </Button>
                         </StackPanel>
 
                         <Button Grid.Column="6" Height="30" Padding="14,0" FontSize="13" Margin="0,0,14,0"
-                                Content="{Binding Tile.Action}" IsEnabled="{Binding Tile.CanInstall}" Tag="{Binding Tile.Progress}"
+                                Content="{ui:Translate Tile.Action, IsPath=True}" IsEnabled="{Binding Tile.CanInstall}" Tag="{Binding Tile.Progress}"
                                 ToolTip="{Binding Tile.UpdateNote}" Click="OnUpdate">
                             <Button.Style>
                                 <Style TargetType="Button" BasedOn="{StaticResource Primary}">
@@ -370,7 +370,7 @@
                                                 <Condition Binding="{Binding Tile.CanInstall}" Value="True"/>
                                             </MultiDataTrigger.Conditions>
                                             <Setter Property="Visibility" Value="Visible"/>
-                                            <Setter Property="ToolTip" Value="Download it again from the Workshop"/>
+                                            <Setter Property="ToolTip" Value="{ui:Translate &quot;Download it again from the Workshop&quot;}"/>
                                         </MultiDataTrigger>
                                     </Style.Triggers>
                                 </Style>
@@ -378,15 +378,16 @@
                         </Button>
 
                         <Border x:Name="Source" Grid.Column="7" Margin="0,0,12,0" VerticalAlignment="Center" Padding="9,2,9,3" CornerRadius="{StaticResource RoundLarge}"
-                                Background="{StaticResource Chip}" ToolTip="{Binding SourceTip}">
-                            <TextBlock x:Name="SourceText" Text="{Binding SourceLabel}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Soft}"/>
+                                Background="{StaticResource Chip}" ToolTip="{ui:Translate SourceTip, IsPath=True}">
+                            <TextBlock x:Name="SourceText" Text="{ui:Translate SourceLabel, IsPath=True}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Soft}"/>
                         </Border>
 
                         <Button x:Name="Remove" Grid.Column="8" Style="{StaticResource IconButton}" Margin="0,0,14,0" Opacity="0.45" VerticalAlignment="Center"
-                                ToolTip="{Binding RemoveTip}" AutomationProperties.Name="{Binding RemoveTip}" Click="OnRemove">
+                                ToolTip="{ui:Translate RemoveTip, IsPath=True}"
+                                AutomationProperties.Name="{ui:Translate RemoveTip, IsPath=True}" Click="OnRemove">
                             <Grid>
                                 <Path x:Name="Bin" Data="{StaticResource IconTrash}" Style="{StaticResource Icon}"/>
-                                <TextBlock x:Name="Ask" Text="Uninstall?" Visibility="Collapsed"/>
+                                <TextBlock x:Name="Ask" Text="{ui:Translate &quot;Uninstall?&quot;}" Visibility="Collapsed"/>
                             </Grid>
                         </Button>
                     </Grid>
@@ -449,11 +450,11 @@
                 </Style>
             </StackPanel.Style>
             <ui:Sonar Width="150" Height="150" Margin="0,0,0,24" ShowContacts="False"/>
-            <TextBlock Text="{Binding Source='Nothing installed yet', Converter={StaticResource Upper}}" HorizontalAlignment="Center" FontFamily="{StaticResource Display}" FontStretch="{StaticResource DisplayStretch}"
+            <TextBlock Text="{ui:Translate &quot;Nothing installed yet&quot;}" HorizontalAlignment="Center" FontFamily="{StaticResource Display}" FontStretch="{StaticResource DisplayStretch}"
                        FontWeight="SemiBold" FontSize="22"/>
-            <TextBlock Text="Mods you install from Browse show up here, ready to switch on or off." Margin="0,8,0,0"
+            <TextBlock Text="{ui:Translate &quot;Mods you install from Browse show up here, ready to switch on or off.&quot;}" Margin="0,8,0,0"
                        HorizontalAlignment="Center" Foreground="{StaticResource Muted}"/>
-            <Button Style="{StaticResource Primary}" Content="Browse mods" Margin="0,20,0,0" HorizontalAlignment="Center" Click="OnBrowse"/>
+            <Button Style="{StaticResource Primary}" Content="{ui:Translate &quot;Browse mods&quot;}" Margin="0,20,0,0" HorizontalAlignment="Center" Click="OnBrowse"/>
         </StackPanel>
 
         <StackPanel x:Name="NoMatch" Grid.Row="3" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,60,0,0" Visibility="Collapsed">

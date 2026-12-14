@@ -70,7 +70,7 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Button Click="OnHeroDot" Cursor="Hand" ToolTip="Show this mod" AutomationProperties.Name="Show featured mod">
+                            <Button Click="OnHeroDot" Cursor="Hand" ToolTip="{ui:Translate &quot;Show this mod&quot;}" AutomationProperties.Name="Show featured mod">
                                 <Button.Template>
                                     <ControlTemplate TargetType="Button">
                                         <Border Background="Transparent" Padding="6">
@@ -105,7 +105,7 @@
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <TextBlock Text="{Binding Title, Converter={StaticResource Upper}}" MaxWidth="420" VerticalAlignment="Center" FontFamily="{StaticResource Display}" FontStretch="{StaticResource DisplayStretch}"
                                FontWeight="SemiBold" FontSize="22" TextTrimming="CharacterEllipsis"/>
-                    <Button Style="{StaticResource Quiet}" Margin="14,2,0,0" Click="OnClearAuthor" ToolTip="Back to every mod (Esc)"
+                    <Button Style="{StaticResource Quiet}" Margin="14,2,0,0" Click="OnClearAuthor" ToolTip="{ui:Translate &quot;Back to every mod (Esc)&quot;}"
                             Visibility="{Binding Clearable, Converter={StaticResource Visible}}">
                         <StackPanel Orientation="Horizontal">
                             <Path Data="{StaticResource IconClose}" Style="{StaticResource Icon}" Width="9" Height="9" StrokeThickness="1.6" Margin="0,0,7,0"/>
@@ -119,10 +119,10 @@
                     <RadioButton Style="{StaticResource Pill}" Content="Newest" Tag="newest" IsChecked="{Binding Newest, Mode=OneWay}" Click="OnSort"/>
                     <RadioButton Style="{StaticResource Pill}" Content="Name" Tag="name" IsChecked="{Binding ByName, Mode=OneWay}" Click="OnSort"/>
                     <Border Width="1" Height="18" Margin="10,0,12,0" Background="{StaticResource Line}"/>
-                    <ToggleButton Style="{StaticResource PillToggle}" Content="Favourites" IsChecked="{Binding FavouritesOnly, Mode=OneWay}" Click="OnFavouritesOnly"
-                                  ToolTip="Only show mods you starred" Margin="0,0,6,0"/>
-                    <ToggleButton Style="{StaticResource PillToggle}" Content="Hide installed" IsChecked="{Binding HideInstalled, Mode=OneWay}" Click="OnHideInstalled"
-                                  ToolTip="Only show mods you don't have yet"/>
+                    <ToggleButton Style="{StaticResource PillToggle}" Content="{ui:Translate 'Favourites'}" IsChecked="{Binding FavouritesOnly, Mode=OneWay}" Click="OnFavouritesOnly"
+                                  ToolTip="{ui:Translate &quot;Only show mods you starred&quot;}" Margin="0,0,6,0"/>
+                    <ToggleButton Style="{StaticResource PillToggle}" Content="{ui:Translate 'Hide installed'}" IsChecked="{Binding HideInstalled, Mode=OneWay}" Click="OnHideInstalled"
+                                  ToolTip="{ui:Translate &quot;Only show mods you don't have yet&quot;}"/>
                 </StackPanel>
                 <TextBlock Grid.Column="2" Text="{Binding Count}" VerticalAlignment="Center" FontSize="13" Foreground="{StaticResource Muted}"/>
             </Grid>

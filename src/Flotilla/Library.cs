@@ -66,7 +66,15 @@ public sealed partial class Library : Observable
     public string? WorkshopError { get; private set => Set(ref field, value); }
     public event Action? InstalledRenumbered;
     public string InstalledSummary { get; private set => Set(ref field, value); } = "";
-    public int UpdateCount { get; private set => Set(ref field, value); }
+    public int UpdateCount
+    {
+        get;
+        private set
+        {
+            if (Set(ref field, value)) Raise(nameof(UpdateAllLabel));
+        }
+    }
+    public string UpdateAllLabel => string.Format(AppLanguage.Text("Update all ({0})"), UpdateCount);
     public string ToggleAllLabel { get; private set => Set(ref field, value); } = "Turn all on";
     bool allOn;
     public bool Importing
@@ -340,7 +348,7 @@ public sealed partial class Library : Observable
                 && Directory.GetLastWriteTimeUtc(path) < lastLogTime)
             {
                 error = true;
-                issues.Add($"Your last game logged errors from it: {Explain(mod, errors[0])}");
+                issues.Add(string.Format(AppLanguage.Text("Your last game logged errors from it: {0}"), Explain(mod, errors[0])));
                 issues.AddRange(errors.Skip(1).Select(e => Explain(mod, e)));
             }
 
@@ -349,10 +357,10 @@ public sealed partial class Library : Observable
                 var index = Installed.IndexOf(mod);
                 foreach (var need in needs.Ids)
                 {
-                    var name = Find(need)?.Title ?? InstalledCopy(need)?.Name ?? $"Workshop item {need}";
-                    if (InstalledCopy(need) is not { } copy) issues.Add($"Needs {name}, which isn't installed.");
-                    else if (mod.Enabled && !copy.Enabled) issues.Add($"Needs {name}, which is switched off.");
-                    else if (mod.Enabled && Installed.IndexOf(copy) > index) issues.Add($"Needs {name}, which loads after it. It should load first.");
+                    var name = Find(need)?.Title ?? InstalledCopy(need)?.Name ?? string.Format(AppLanguage.Text("Workshop item {0}"), need);
+                    if (InstalledCopy(need) is not { } copy) issues.Add(string.Format(AppLanguage.Text("Needs {0}, which isn't installed."), name));
+                    else if (mod.Enabled && !copy.Enabled) issues.Add(string.Format(AppLanguage.Text("Needs {0}, which is switched off."), name));
+                    else if (mod.Enabled && Installed.IndexOf(copy) > index) issues.Add(string.Format(AppLanguage.Text("Needs {0}, which loads after it. It should load first."), name));
                     else continue;
                     fixable = true;
                 }
@@ -360,12 +368,12 @@ public sealed partial class Library : Observable
 
             if (SteamTwin(mod) is not null)
             {
-                issues.Add("Also subscribed in Steam, and both copies are on, so UBOAT loads it twice. Fix switches this copy off.");
+                issues.Add(AppLanguage.Text("Also subscribed in Steam, and both copies are on, so UBOAT loads it twice. Fix switches this copy off."));
                 fixable = true;
             }
 
             if (game is not null && mod.Folder.Manifest is { GameVersions.Count: > 0 } manifest && !GameLog.Supports(manifest.GameVersions, game))
-                issues.Add($"Made for {string.Join(", ", manifest.GameVersions)}, but you have UBOAT {game}. It may not work.");
+                issues.Add(string.Format(AppLanguage.Text("Made for {0}, but you have UBOAT {1}. It may not work."), string.Join(", ", manifest.GameVersions), game));
 
             mod.IsError = error;
             mod.CanFix = fixable;
@@ -376,26 +384,28 @@ public sealed partial class Library : Observable
     // Turns a logged problem into a note a player can act on: how often it happened, what was missing, or whether the mod looks out of date.
     string Explain(InstalledMod mod, LogProblem problem)
     {
-        var text = problem.Summary + (problem.Count > 1 ? $", {problem.Count:N0} times last game" : "");
-        if (problem.Count >= 100) text += ". Errors this often can lower your frame rate";
+        var text = problem.Count > 1
+            ? string.Format(AppLanguage.Text("{0}, {1:N0} times last game"), problem.Summary, problem.Count)
+            : problem.Summary;
+        if (problem.Count >= 100) text += AppLanguage.Text(". Errors this often can lower your frame rate");
 
         if (problem.Missing is { } assembly)
         {
             var provider = lastPrints?.ForAssembly(assembly) is { } key ? Installed.FirstOrDefault(m => m.Key.Equals(key, StringComparison.OrdinalIgnoreCase)) : null;
             text += provider switch
             {
-                null => $". It couldn't load {assembly}, so a mod it needs may not be installed",
-                { Enabled: false } => $". It couldn't load {assembly}, which comes from {provider.Name}. That mod is switched off",
-                _ when Installed.IndexOf(provider) > Installed.IndexOf(mod) => $". It couldn't load {assembly}, which comes from {provider.Name}. That mod loads after it, and should load first",
-                _ => $". It couldn't load {assembly}, which comes from {provider.Name}",
+                null => string.Format(AppLanguage.Text(". It couldn't load {0}, so a mod it needs may not be installed"), assembly),
+                { Enabled: false } => string.Format(AppLanguage.Text(". It couldn't load {0}, which comes from {1}. That mod is switched off"), assembly, provider.Name),
+                _ when Installed.IndexOf(provider) > Installed.IndexOf(mod) => string.Format(AppLanguage.Text(". It couldn't load {0}, which comes from {1}. That mod loads after it, and should load first"), assembly, provider.Name),
+                _ => string.Format(AppLanguage.Text(". It couldn't load {0}, which comes from {1}"), assembly, provider.Name),
             };
         }
         else if (problem.Outdated)
         {
-            text += ". It uses parts of UBOAT, or of another mod, that aren't there in this version, so it was likely made for an older version";
-            if (mod.Tile is { State: TileState.Outdated }) text += ". An update is ready";
+            text += AppLanguage.Text(". It uses parts of UBOAT, or of another mod, that aren't there in this version, so it was likely made for an older version");
+            if (mod.Tile is { State: TileState.Outdated }) text += AppLanguage.Text(". An update is ready");
         }
-        return text.EndsWith('.') ? text : text + ".";
+        return text.EndsWith('.') || text.EndsWith('。') ? text : text + ".";
     }
 
     // A Flotilla download that's switched on while the same mod's Steam subscription is on too.
@@ -678,7 +688,7 @@ public sealed partial class Library : Observable
 
     public string? RollbackNote(InstalledMod mod) =>
         mod is { Source: ModSource.Download, WorkshopId: { } id } && ReadBackup(id) is { } backup
-            ? $"Go back to the version you had before {backup.Taken.ToLocalTime():d MMM}"
+            ? string.Format(AppLanguage.Text("Go back to the version you had before {0:d MMM}"), backup.Taken.ToLocalTime())
             : null;
 
     public async Task RollBackAsync(InstalledMod mod)
@@ -1862,22 +1872,41 @@ public sealed partial class Library : Observable
     {
         for (var i = 0; i < Installed.Count; i++) Installed[i].Ordinal = (i + 1).ToString();
 
+        UpdateInstalledSummary();
+        MarkProfiles();
+        UpdateIssues();
+        InstalledRenumbered?.Invoke();
+    }
+
+    internal void RefreshInstalledLanguage()
+    {
+        UpdateInstalledSummary();
+        Raise(nameof(UpdateAllLabel));
+        foreach (var mod in Installed)
+        {
+            mod.RefreshLanguage();
+            if (mod.RollbackNote is not null) mod.RollbackNote = RollbackNote(mod);
+        }
+        UpdateIssues();
+    }
+
+    void UpdateInstalledSummary()
+    {
         var on = Installed.Count(m => m.Enabled);
         InstalledSummary = Installed.Count switch
         {
             0 => "",
-            1 => on == 1 ? "1 mod, switched on" : "1 mod, switched off",
-            _ => $"{Installed.Count} mods, {(on == Installed.Count ? "all" : on == 0 ? "none" : on.ToString())} switched on",
+            1 => AppLanguage.Text(on == 1 ? "1 mod, switched on" : "1 mod, switched off"),
+            _ when on == Installed.Count => string.Format(AppLanguage.Text("{0} mods, all switched on"), Installed.Count),
+            _ when on == 0 => string.Format(AppLanguage.Text("{0} mods, none switched on"), Installed.Count),
+            _ => string.Format(AppLanguage.Text("{0} mods, {1} switched on"), Installed.Count, on),
         };
         var hidden = Installed.Count(m => m.IsHidden);
-        if (hidden > 0) InstalledSummary += $", {hidden} hidden";
+        if (hidden > 0) InstalledSummary = string.Format(AppLanguage.Text("{0}, {1} hidden"), InstalledSummary, hidden);
         var usable = Installed.Count(m => m.Source != ModSource.Missing);
         var usableOn = Installed.Count(m => m.Enabled && m.Source != ModSource.Missing);
         allOn = usable > 0 && usableOn == usable;
-        ToggleAllLabel = usableOn == 0 ? "Turn all on" : allOn ? "Turn all off" : "Turn on all mods";
-        MarkProfiles();
-        UpdateIssues();
-        InstalledRenumbered?.Invoke();
+        ToggleAllLabel = AppLanguage.Text(usableOn == 0 ? "Turn all on" : allOn ? "Turn all off" : "Turn on all mods");
     }
 
     public void ToggleAll()

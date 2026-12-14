@@ -175,6 +175,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         Title = $"Flotilla {Updater.Current}";
+        LanguageCode.Text = AppLanguage.Current.Code.Split('-')[0].ToUpperInvariant();
         DataContext = library;
         RestorePlacement();
 
@@ -311,9 +312,9 @@ public partial class MainWindow : Window
     }
 
     void UpdateSearchHint() =>
-        SearchBox.Tag = InstalledTab.IsChecked == true ? "Search installed mods"
-            : library.Tiles.Count > 0 ? $"Search {library.Tiles.Count:N0} mods"
-            : "Search mods";
+        SearchBox.Tag = InstalledTab.IsChecked == true ? AppLanguage.Text("Search installed mods")
+            : AppLanguage.Current.Code == "en" && library.Tiles.Count > 0 ? $"Search {library.Tiles.Count:N0} mods"
+            : AppLanguage.Text("Search mods");
 
     void OnSearch(object sender, TextChangedEventArgs e)
     {
@@ -449,6 +450,33 @@ public partial class MainWindow : Window
 
     void OnDismissToast(object sender, RoutedEventArgs e) => library.Status.Dismiss();
 
+    void OnLanguage(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu { PlacementTarget = LanguageButton, Placement = PlacementMode.Bottom };
+        foreach (var choice in AppLanguage.Languages)
+        {
+            var item = new MenuItem { Header = choice.Name, IsCheckable = true, IsChecked = choice.Code == AppLanguage.Current.Code };
+            item.Click += (_, _) =>
+            {
+                AppLanguage.Current.Select(choice.Code);
+                settings.Language = choice.Code;
+                settings.Save();
+                LanguageCode.Text = choice.Code.Split('-')[0].ToUpperInvariant();
+                UpdateSearchHint();
+                InstalledPage.RefreshLanguage();
+                SettingsPage.RefreshLanguage();
+                CreditsPage.RefreshLanguage();
+                Downloads.ToolTip = AppLanguage.Text(downloadsTip);
+                var installedTiles = library.Installed.Select(mod => mod.Tile).OfType<ModTile>();
+                foreach (var tile in library.Tiles.Concat(installedTiles).Append(open).OfType<ModTile>().Distinct())
+                    tile.RefreshTooltips();
+            };
+            menu.Items.Add(item);
+        }
+        LanguageButton.ContextMenu = menu;
+        menu.IsOpen = true;
+    }
+
     void OnHelp(object sender, RoutedEventArgs e) => ShowTour(0);
 
     void ShowTour(int step)
@@ -457,13 +485,13 @@ public partial class MainWindow : Window
         var page = Tour[tourStep];
 
         TutorialIcon.Data = (Geometry)FindResource(page.Icon);
-        TutorialStep.Text = $"Step {tourStep + 1} of {Tour.Length}";
-        TutorialTitle.Text = Themes.Heading(page.Title);
-        TutorialBody.Text = page.Body;
-        TutorialTips.ItemsSource = page.Tips;
+        TutorialStep.Text = string.Format(AppLanguage.Text("Step {0} of {1}"), tourStep + 1, Tour.Length);
+        TutorialTitle.Text = Themes.Heading(AppLanguage.Text(page.Title));
+        TutorialBody.Text = AppLanguage.Text(page.Body);
+        TutorialTips.ItemsSource = page.Tips.Select(AppLanguage.Text).ToArray();
         TutorialDots.ItemsSource = Enumerable.Range(0, Tour.Length).Select(i => i == tourStep).ToList();
         TutorialBack.Visibility = tourStep > 0 ? Visibility.Visible : Visibility.Collapsed;
-        TutorialNext.Content = tourStep == Tour.Length - 1 ? "Let's go" : "Next";
+        TutorialNext.Content = AppLanguage.Text(tourStep == Tour.Length - 1 ? "Done" : "Next");
 
         TabFor(page.Page).IsChecked = true;
         CloseMod();
@@ -515,12 +543,12 @@ public partial class MainWindow : Window
         dialog = new TaskCompletionSource<string?>();
         validate = check;
 
-        DialogTitle.Text = Themes.Heading(title);
-        DialogText.Text = text;
+        DialogTitle.Text = Themes.Heading(AppLanguage.Text(title));
+        DialogText.Text = AppLanguage.Text(text);
         DialogScroll.ScrollToTop();
         DialogHint.Text = "";
-        DialogConfirm.Content = confirm;
-        DialogCancel.Content = cancel;
+        DialogConfirm.Content = AppLanguage.Text(confirm);
+        DialogCancel.Content = AppLanguage.Text(cancel);
         DialogConfirm.Style = (Style)FindResource(danger ? "DangerButton" : "Primary");
         DialogInput.Visibility = input is null ? Visibility.Collapsed : Visibility.Visible;
         DialogInput.Text = input ?? "";
@@ -855,7 +883,7 @@ public partial class MainWindow : Window
         if (Sailors.Enabled) _ = SailAsync();
         await Task.CompletedTask;
         DownloadsText.Text = $"FLOTILLA {Updater.Current}";
-        Downloads.ToolTip = "Flotilla by Landomatic, based on Harry149's original app. Installs and imports update your Steam subscriptions and UBOAT load list.";
+        Downloads.ToolTip = AppLanguage.Text(downloadsTip);
         Downloads.Visibility = Visibility.Visible;
     }
 
@@ -893,13 +921,15 @@ public partial class MainWindow : Window
     }
 
     // What the top bar shows when UBOAT isn't running, kept aside while Flotilla rests.
-    (Geometry Icon, string Text, object Tip)? awake;
+    (Geometry Icon, string Text, string Tip)? awake;
+    string downloadsTip = "Flotilla by Landomatic, based on Harry149's original app. Installs and imports update your Steam subscriptions and UBOAT load list.";
 
-    void ShowTopBar((Geometry Icon, string Text, object Tip) shown)
+    void ShowTopBar((Geometry Icon, string Text, string Tip) shown)
     {
         DownloadsIcon.Data = shown.Icon;
         DownloadsText.Text = shown.Text;
-        Downloads.ToolTip = shown.Tip;
+        downloadsTip = shown.Tip;
+        Downloads.ToolTip = AppLanguage.Text(downloadsTip);
         Downloads.Visibility = Visibility.Visible;
     }
 
@@ -907,7 +937,7 @@ public partial class MainWindow : Window
     {
         if (Library.Resting)
         {
-            if (Downloads.Visibility == Visibility.Visible) awake ??= (DownloadsIcon.Data, DownloadsText.Text, Downloads.ToolTip);
+            if (Downloads.Visibility == Visibility.Visible) awake ??= (DownloadsIcon.Data, DownloadsText.Text, downloadsTip);
             ShowTopBar(((Geometry)FindResource("IconSonar"), "Flotilla is resting while you play",
                 "Flotilla pauses its own background work while UBOAT runs. Change this in Settings."));
         }
@@ -1131,9 +1161,11 @@ public partial class MainWindow : Window
             var installed = resolved is null ? null : library.Installed.FirstOrDefault(m => m.Key.Equals(resolved, StringComparison.OrdinalIgnoreCase));
             var saved = item.Profile.RequestedSetup?.FirstOrDefault(m => m.Key.Equals(key, StringComparison.OrdinalIgnoreCase)
                 || ("steam:" + m.Key).Equals(key, StringComparison.OrdinalIgnoreCase));
-            return new Views.ProfilePreviewRow(index + 1, installed?.Name ?? saved?.Name ?? key, key,
+            var workshopId = saved?.WorkshopId ?? Mods.ModFolder.Missing(key).WorkshopId;
+            var knownTitle = workshopId is { } id ? library.Tiles.FirstOrDefault(tile => tile.Id == id)?.Title : null;
+            return new Views.ProfilePreviewRow(index + 1, installed?.Name ?? saved?.Name ?? knownTitle ?? key, key,
                 installed is not null, installed?.Activation.ToString() ?? "—",
-                installed?.Folder.Manifest?.Version ?? "Unknown");
+                installed is null ? "—" : installed.Folder.Manifest?.Version ?? "Unknown");
         }).ToList();
         new Views.ProfilePreviewWindow(item.Name, rows, () => library.ApplyProfile(item)) { Owner = this }.Show();
     }
@@ -1161,7 +1193,7 @@ public partial class MainWindow : Window
     {
         if (ProfileOf(sender) is not { } item) return;
 
-        var answer = await Ask($"Delete {item.Name}?", "Only the profile is deleted. Your mods stay installed, and the ones that are on stay on.", "Delete", danger: true);
+        var answer = await Ask(string.Format(AppLanguage.Text("Delete {0}?"), item.Name), "Only the profile is deleted. Your mods stay installed, and the ones that are on stay on.", "Delete", danger: true);
         if (answer is not null)
         {
             library.DeleteProfile(item);

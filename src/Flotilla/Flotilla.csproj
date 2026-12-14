@@ -7,7 +7,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>Flotilla</RootNamespace>
-    <Version>1.99.0</Version>
+    <Version>1.99.2</Version>
     <Product>Flotilla</Product>
     <Description>UBOAT mod manager</Description>
     <ApplicationIcon>Flotilla.ico</ApplicationIcon>
@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <Resource Include="Flotilla.ico" />
+    <EmbeddedResource Include="UI/Translations.txt" LogicalName="Flotilla.Translations.txt" />
     <PackageReference Include="Facepunch.Steamworks" Version="2.3.3" GeneratePathProperty="true" />
     <None Include="$(PkgFacepunch_Steamworks)/content/steam_api64.dll" Link="steam_api64.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>

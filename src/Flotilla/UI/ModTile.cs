@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using System.Windows.Media;
 using Flotilla.Mods;
@@ -39,7 +40,7 @@ public sealed class ModTile : Observable
     public string Title => Item.Title;
     public string Subscribers => Item.Subscribers.ToString("N0");
     public string SubscribersLong => Item.Subscribers == 1 ? "1 subscriber" : $"{Item.Subscribers:N0} subscribers";
-    public string Updated => $"Updated {Ago(Item.Updated)}";
+    public string Updated => string.Format(AppLanguage.Text("Updated {0}"), Ago(Item.Updated));
     public string Size => FormatSize(Item.Size);
     public string? Tag => Item.Tags.FirstOrDefault();
     public IReadOnlyList<string> Tags => Item.Tags;
@@ -51,9 +52,17 @@ public sealed class ModTile : Observable
     public string? MadeFor => GameLog.SplitTitle(Title).Version;
     public bool MadeForOther => MadeFor is { } made && game is { } have && !GameLog.Supports([made], have);
     public string? MadeForTip => MadeFor is not { } made ? null
-        : game is null ? $"Made for UBOAT {made}."
-        : MadeForOther ? $"Made for UBOAT {made}. You have {game}, so it may not work."
-        : $"Made for UBOAT {made}, the version you have.";
+        : game is null ? string.Format(AppLanguage.Text("Made for UBOAT {0}."), made)
+        : MadeForOther ? string.Format(AppLanguage.Text("Made for UBOAT {0}. You have {1}, so it may not work."), made, game)
+        : string.Format(AppLanguage.Text("Made for UBOAT {0}, the version you have."), made);
+
+    internal void RefreshTooltips()
+    {
+        Raise(nameof(MadeForTip));
+        Raise(nameof(VoteSummary));
+        Raise(nameof(UpdateNote));
+        Raise(nameof(Updated));
+    }
 
     string? game;
 
@@ -88,9 +97,9 @@ public sealed class ModTile : Observable
     public bool VotesMostlyBroken => Votes is { Total: >= 3, Percent: < 60 };
     public string VoteSummary => Votes switch
     {
-        null or { Total: 0 } => "No one has said yet. Be the first.",
-        { Total: 1 } v => v.Works == 1 ? "1 sailor says it works." : "1 sailor says it's broken.",
-        var v => $"{v.Works} of {v.Total} sailors say it works ({v.Percent}%).",
+        null or { Total: 0 } => AppLanguage.Text("No one has said yet. Be the first."),
+        { Total: 1 } v => AppLanguage.Text(v.Works == 1 ? "1 sailor says it works." : "1 sailor says it's broken."),
+        var v => string.Format(AppLanguage.Text("{0} of {1} sailors say it works ({2}%)."), v.Works, v.Total, v.Percent),
     };
     public bool VotedWorks => MyVote == true;
     public bool VotedBroken => MyVote == false;
@@ -164,7 +173,8 @@ public sealed class ModTile : Observable
     public bool CanInstall => State is TileState.Available or TileState.Installed or TileState.Outdated or TileState.Failed;
     public bool IsInstalling => State is TileState.Queued or TileState.Installing;
     public bool ShowsUpdate => State is TileState.Outdated || IsInstalling;
-    public string? UpdateNote => State == TileState.Outdated ? $"A newer version came out {Ago(Item.Updated)}." : null;
+    public string? UpdateNote => State == TileState.Outdated
+        ? string.Format(AppLanguage.Text("A newer version came out {0}."), Ago(Item.Updated)) : null;
 
     public string Action => State switch
     {
@@ -256,14 +266,14 @@ public sealed class ModTile : Observable
         var days = (int)(DateTime.UtcNow - utc).TotalDays;
         return days switch
         {
-            < 1 => "today",
-            1 => "yesterday",
-            < 7 => $"{days} days ago",
-            < 14 => "last week",
-            < 31 => $"{days / 7} weeks ago",
-            < 62 => "last month",
-            < 365 => $"{days / 30} months ago",
-            _ => utc.ToLocalTime().ToString("MMM yyyy"),
+            < 1 => AppLanguage.Text("today"),
+            1 => AppLanguage.Text("yesterday"),
+            < 7 => string.Format(AppLanguage.Text("{0} days ago"), days),
+            < 14 => AppLanguage.Text("last week"),
+            < 31 => string.Format(AppLanguage.Text("{0} weeks ago"), days / 7),
+            < 62 => AppLanguage.Text("last month"),
+            < 365 => string.Format(AppLanguage.Text("{0} months ago"), days / 30),
+            _ => utc.ToLocalTime().ToString("MMM yyyy", CultureInfo.GetCultureInfo(AppLanguage.Current.Code)),
         };
     }
 

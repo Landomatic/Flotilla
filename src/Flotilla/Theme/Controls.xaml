@@ -290,7 +290,7 @@
         <Setter Property="Margin" Value="8,0,0,0"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
         <Setter Property="Focusable" Value="False"/>
-        <Setter Property="ToolTip" Value="Still being tested. Tell me if it gets something wrong."/>
+        <Setter Property="ToolTip" Value="{ui:Translate &quot;Still being tested. Tell me if it gets something wrong.&quot;}"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ContentControl">
@@ -605,7 +605,7 @@
         <Setter Property="Width" Value="30"/>
         <Setter Property="Height" Value="30"/>
         <Setter Property="Cursor" Value="Hand"/>
-        <Setter Property="ToolTip" Value="Add to favourites"/>
+        <Setter Property="ToolTip" Value="{ui:Translate &quot;Add to favourites&quot;}"/>
         <Setter Property="AutomationProperties.Name" Value="Favourite"/>
         <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
         <Setter Property="Template">
@@ -622,7 +622,7 @@
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Star" Property="Stroke" Value="{StaticResource Warn}"/>
                             <Setter TargetName="Star" Property="Fill" Value="{StaticResource Warn}"/>
-                            <Setter Property="ToolTip" Value="Remove from favourites"/>
+                            <Setter Property="ToolTip" Value="{ui:Translate &quot;Remove from favourites&quot;}"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

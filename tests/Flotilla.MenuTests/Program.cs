@@ -37,8 +37,71 @@ var thread = new Thread(() =>
         Check(((Path)leaf.Template.FindName("SubmenuArrow", leaf)).Visibility == Visibility.Collapsed, "leaf choices do not show a false submenu arrow");
         Check(!popup.IsOpen, "constructing the template does not open menus or modify the active setup");
         var view = new InstalledView();
-        Check(new SettingsView().FindName("WorkshopFolderButton") is Button { IsEnabled: true }, "Folders exposes a usable Workshop shortcut");
+        var statusOption = (MenuItem)view.FindName("StatusHidden");
+        Check(AppLanguage.Languages.Count == 14 && (string)statusOption.Header == "Hidden", "all 14 languages are registered and English is the default");
+        foreach (var language in AppLanguage.Languages.Where(language => language.Code != "en"))
+        {
+            AppLanguage.Current.Select(language.Code);
+            Check(AppLanguage.Text("Search mods") != "Search mods"
+                && (string)statusOption.Header == AppLanguage.Text("Hidden"), $"{language.Code} translates search and updates a real WPF menu");
+            var prompt = AppLanguage.Text("Delete {0}?");
+            Check(string.Format(prompt, "Fixture 01").Contains("Fixture 01"), $"{language.Code} preserves names in localized confirmations");
+        }
+        AppLanguage.Current.Select("unknown-test-language");
+        Check(AppLanguage.Current.Code == "en" && (string)statusOption.Header == "Hidden", "unknown locale safely falls back to English");
+
+        var settingsView = new SettingsView();
+        Check(settingsView.FindName("WorkshopFolderButton") is Button { IsEnabled: true }, "Folders exposes a usable Workshop shortcut");
+        var creditsView = new CreditsView();
+        var creditsVersion = (TextBlock)creditsView.FindName("VersionText");
+        var creditsEnglish = creditsVersion.Text;
+        const string settingsLabel = "Install Workshop mods as Steam subscriptions";
+        var subscriptionSwitch = (ToggleButton)settingsView.FindName("SteamSubscriptionToggle");
+        var backupHint = (TextBlock)settingsView.FindName("SubscriptionBackupHint");
+        subscriptionSwitch.IsChecked = true;
+        var steamBackupEnglish = backupHint.Text;
+        subscriptionSwitch.IsChecked = false;
+        var localBackupEnglish = backupHint.Text;
+        Check(steamBackupEnglish.StartsWith("Backups with this ON:") && localBackupEnglish.StartsWith("Backups with this OFF:"),
+            "the Settings backup hint reflects both subscription modes");
+        foreach (var language in AppLanguage.Languages.Where(language => language.Code != "en"))
+        {
+            AppLanguage.Current.Select(language.Code);
+            settingsView.RefreshLanguage();
+            creditsView.RefreshLanguage();
+            subscriptionSwitch.IsChecked = true;
+            var steamBackup = backupHint.Text;
+            subscriptionSwitch.IsChecked = false;
+            Check(System.Windows.Automation.AutomationProperties.GetName(subscriptionSwitch) == AppLanguage.Text(settingsLabel)
+                && AppLanguage.Text(settingsLabel) != settingsLabel
+                && steamBackup == AppLanguage.Text(steamBackupEnglish) && steamBackup != steamBackupEnglish
+                && backupHint.Text == AppLanguage.Text(localBackupEnglish) && backupHint.Text != localBackupEnglish
+                && creditsVersion.Text != creditsEnglish
+                && creditsVersion.Text.Contains("Harry149") && creditsVersion.Text.Contains("Landomatic"),
+                $"{language.Code} localizes Settings and refreshes the Credits version line");
+        }
+        AppLanguage.Current.Select("en");
         var creatorTile = new ModTile(new Flotilla.Steam.WorkshopItem(3342143865, "Fixture radio", "", "", 0, DateTime.UtcNow, DateTime.UtcNow, 0, [], Creator: 1));
+        var star = new ToggleButton { Style = (Style)app.FindResource("StarToggle") };
+        star.Measure(new Size(30, 30));
+        star.ApplyTemplate();
+        creatorTile.ShowVotes(new Flotilla.VoteCount(3, 1), null);
+        const string addFavourite = "Add to favourites";
+        const string removeFavourite = "Remove from favourites";
+        var englishVoteTip = creatorTile.VoteSummary;
+        Check(Equals(star.ToolTip, addFavourite), "unclicked favourite star displays its default hover text");
+        foreach (var language in AppLanguage.Languages.Where(language => language.Code != "en"))
+        {
+            AppLanguage.Current.Select(language.Code);
+            star.IsChecked = false;
+            Check(Equals(star.ToolTip, AppLanguage.Text(addFavourite)) && !Equals(star.ToolTip, addFavourite),
+                $"{language.Code} translates the favourite star's add tooltip");
+            star.IsChecked = true;
+            Check(Equals(star.ToolTip, AppLanguage.Text(removeFavourite)) && !Equals(star.ToolTip, removeFavourite)
+                && creatorTile.VoteSummary != englishVoteTip && creatorTile.VoteSummary.Contains("75"),
+                $"{language.Code} translates the remove tooltip and preserves the vote percentage");
+        }
+        AppLanguage.Current.Select("en");
         creatorTile.ShowCreators([new(1, "MaGlas"), new(2, "Landomatic")]);
         var modPage = new ModPage { DataContext = creatorTile };
         modPage.Measure(new Size(1000, 800)); modPage.Arrange(new Rect(0, 0, 1000, 800)); modPage.UpdateLayout();
@@ -92,6 +155,25 @@ var thread = new Thread(() =>
         row.ContextMenu.DataContext = uncatalogued;
         Refresh();
         Check(uncatalogued.Tile is null && pageAction.Visibility == Visibility.Visible, "installed Workshop item exposes the mod page action before catalogue lookup");
+        var removeAction = row.ContextMenu.Items.OfType<MenuItem>().Last();
+        Check(Equals(removeAction.Header, uncatalogued.RemoveTip), "Workshop removal displays its English label by default");
+        foreach (var language in AppLanguage.Languages.Where(language => language.Code != "en"))
+        {
+            AppLanguage.Current.Select(language.Code);
+            Refresh();
+            Check(row.ContextMenu.Items.OfType<MenuItem>().All(item => item.Header is string header && header.Length > 0)
+                && Equals(removeAction.Header, AppLanguage.Text(uncatalogued.RemoveTip))
+                && !Equals(removeAction.Header, uncatalogued.RemoveTip), $"{language.Code} refreshes the Workshop removal label");
+        }
+        var missing = new InstalledMod(new ModFolder("fixture:missing", ModSource.Missing, "", null));
+        row.ContextMenu.DataContext = missing;
+        Refresh();
+        Check(Equals(removeAction.Header, AppLanguage.Text(missing.RemoveTip)), "a missing mod keeps its own translated removal action");
+        row.ContextMenu.DataContext = mod;
+        Refresh();
+        Check(Equals(removeAction.Header, AppLanguage.Text(mod.RemoveTip)), "a local mod keeps its own translated uninstall action");
+        AppLanguage.Current.Select("en");
+        Refresh();
         var numberCell = row.Children.OfType<Border>().Single(cell => cell.Child is TextBox { Name: "Number" });
         var positionBox = (TextBox)numberCell.Child;
         var moveAction = numberCell.ContextMenu.Items.OfType<MenuItem>().Single();
@@ -123,7 +205,19 @@ var thread = new Thread(() =>
             "View Profile keeps saved positions and includes missing entries");
         Check(previewPanel.Children.OfType<StackPanel>().SelectMany(panel => panel.Children.OfType<Button>())
             .Any(button => Equals(button.Content, "Switch to this profile")), "preview keeps an explicit switch action");
+        var missingRow = (ProfilePreviewRow)fullList.Items[1];
+        Check(missingRow is { Position: 2, Availability: "Missing on this PC", MissingWorkshopId: 456 },
+            "missing Workshop placeholder keeps its saved position and ID");
+        Check(previewPanel.Children.OfType<StackPanel>().SelectMany(panel => panel.Children.OfType<TextBlock>())
+            .Any(label => label.Text == "Installed 3  ·  Missing on this PC 1"), "preview shows an installed and missing count");
+        var workshopLink = previewPanel.Children.OfType<StackPanel>().SelectMany(panel => panel.Children.OfType<Button>())
+            .Single(button => Equals(button.Content, "View on the Workshop"));
+        fullList.SelectedIndex = 1;
+        Check(workshopLink.IsEnabled, "selecting a missing Workshop placeholder enables its page link");
         fullList.SelectedIndex = 0;
+        Check(!workshopLink.IsEnabled &&
+            new ProfilePreviewRow(2, "Missing local", "local folder", false, "—", "—").MissingWorkshopId is null,
+            "installed and missing local rows cannot use the missing Workshop shortcut");
         fullList.Measure(new Size(1000, 420));
         fullList.Arrange(new Rect(0, 0, 1000, 420));
         fullList.UpdateLayout();

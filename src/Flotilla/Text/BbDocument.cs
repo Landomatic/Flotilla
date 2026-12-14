@@ -235,9 +235,9 @@ public static class BbDocument
                 Background = Resource<Brush>("Raised"),
                 ClipToBounds = true,
                 Cursor = System.Windows.Input.Cursors.Hand,
-                ToolTip = "Watch on YouTube",
                 Children = { image, play },
             };
+            frame.SetBinding(FrameworkElement.ToolTipProperty, new TranslateExtension("Watch on YouTube").CreateBinding());
             frame.MouseLeftButtonUp += (_, _) => Shell.Open(watch);
 
             var slot = new Border { Child = frame };

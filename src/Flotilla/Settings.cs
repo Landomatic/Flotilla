@@ -41,6 +41,7 @@ public sealed class Settings
     public InstalledStatusFilter? ModStatusFilter { get; set; }
     public InstalledSourceFilter ModSourceFilter { get; set; }
     public string Theme { get; set; } = "Sonar";
+    public string Language { get; set; } = "en";
     public List<ulong> Favourites { get; set; } = [];
     public Dictionary<string, bool> Votes { get; set; } = [];
 

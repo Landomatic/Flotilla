@@ -54,7 +54,7 @@
                         <Button x:Name="BackButton" Style="{StaticResource Quiet}" HorizontalAlignment="Left" Click="OnBack" AutomationProperties.Name="Back to Browse">
                             <StackPanel Orientation="Horizontal">
                                 <Path Data="{StaticResource IconBack}" Style="{StaticResource Icon}" Width="7" Height="11" StrokeThickness="1.8"/>
-                                <TextBlock x:Name="BackText" Text="Browse" Margin="9,0,0,0"/>
+                                <TextBlock x:Name="BackText" Text="{ui:Translate 'Browse'}" Margin="9,0,0,0"/>
                             </StackPanel>
                         </Button>
 
@@ -70,7 +70,7 @@
                                     <DataTemplate>
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="{Binding Separator}" FontSize="14.5" VerticalAlignment="Center"/>
-                                            <Button Style="{StaticResource Quiet}" Padding="0" Click="OnAuthor" ToolTip="See mods by this creator, including collaborations" AutomationProperties.Name="{Binding Name}">
+                                            <Button Style="{StaticResource Quiet}" Padding="0" Click="OnAuthor" ToolTip="{ui:Translate &quot;See mods by this creator, including collaborations&quot;}" AutomationProperties.Name="{Binding Name}">
                                                 <TextBlock Text="{Binding Name}" FontSize="14.5" Foreground="{StaticResource AccentText}" FontWeight="SemiBold" TextDecorations="Underline"/>
                                             </Button>
                                         </StackPanel>
@@ -80,8 +80,8 @@
                         </Grid>
 
                         <StackPanel Margin="0,4,0,0" Visibility="{Binding HasAuthor, Converter={StaticResource Visible}}">
-                            <Button Style="{StaticResource Quiet}" HorizontalAlignment="Left" Padding="0" Content="Refresh creators"
-                                    Click="OnRefreshCreators" IsEnabled="{Binding CanRefreshCreators}" ToolTip="Fetch the official creator list again; existing names stay visible if Steam is unavailable"/>
+                            <Button Style="{StaticResource Quiet}" HorizontalAlignment="Left" Padding="0" Content="{ui:Translate 'Refresh creators'}"
+                                    Click="OnRefreshCreators" IsEnabled="{Binding CanRefreshCreators}" ToolTip="{ui:Translate &quot;Fetch the official creator list again; existing names stay visible if Steam is unavailable&quot;}"/>
                             <TextBlock Text="{Binding CreatorLookupStatus}" FontSize="12" Foreground="{StaticResource Warn}" TextWrapping="Wrap"/>
                         </StackPanel>
 
@@ -102,7 +102,7 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Button Style="{StaticResource TagButton}" Content="{Binding}" Click="OnTag" ToolTip="See more mods with this tag"/>
+                                    <Button Style="{StaticResource TagButton}" Content="{Binding}" Click="OnTag" ToolTip="{ui:Translate &quot;See more mods with this tag&quot;}"/>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
@@ -111,10 +111,10 @@
                             <Button Style="{StaticResource Primary}" MinWidth="210" Content="{Binding Action}" IsEnabled="{Binding CanInstall}"
                                     Tag="{Binding Progress}" Click="OnInstall"/>
                             <Button Style="{StaticResource GhostButton}" Margin="10,0,0,0" Click="OnOpenInSteam"
-                                    ToolTip="Open the Workshop page in Steam. Subscribe there to install it with your own Steam account.">
+                                    ToolTip="{ui:Translate &quot;Open the Workshop page in Steam. Subscribe there to install it with your own Steam account.&quot;}">
                                 <StackPanel Orientation="Horizontal">
                                     <Path Data="{StaticResource IconExternal}" Style="{StaticResource Icon}" Width="14" Height="14" Margin="0,0,9,0"/>
-                                    <TextBlock Text="{Binding Source='Open in Steam', Converter={StaticResource Upper}}"/>
+                                    <TextBlock Text="{ui:Translate 'Open in Steam'}"/>
                                 </StackPanel>
                             </Button>
                             <ToggleButton Style="{StaticResource StarToggle}" Width="40" Height="40" Margin="10,0,0,0" IsChecked="{Binding IsFavourite}"/>
@@ -170,10 +170,10 @@
                             <UniformGrid Columns="2">
                                 <ToggleButton Style="{StaticResource PillToggle}" Margin="0,0,6,0" HorizontalContentAlignment="Center"
                                               IsChecked="{Binding VotedWorks, Mode=OneWay}" Click="OnVoteWorks" Content="It works"
-                                              ToolTip="Tell other sailors it works on your version of UBOAT"/>
+                                              ToolTip="{ui:Translate &quot;Tell other sailors it works on your version of UBOAT&quot;}"/>
                                 <ToggleButton Style="{StaticResource PillToggle}" Margin="6,0,0,0" HorizontalContentAlignment="Center"
                                               IsChecked="{Binding VotedBroken, Mode=OneWay}" Click="OnVoteBroken" Content="It's broken"
-                                              ToolTip="Warn other sailors it's broken on your version of UBOAT"/>
+                                              ToolTip="{ui:Translate &quot;Warn other sailors it's broken on your version of UBOAT&quot;}"/>
                             </UniformGrid>
                         </StackPanel>
                     </Border>
@@ -187,7 +187,7 @@
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <Button Style="{StaticResource Quiet}" Padding="0,6" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                                                Click="OnNeed" ToolTip="Open this mod">
+                                                Click="OnNeed" ToolTip="{ui:Translate &quot;Open this mod&quot;}">
                                             <DockPanel>
                                                 <Path x:Name="Mark" DockPanel.Dock="Left" Data="{StaticResource IconWarning}" Style="{StaticResource Icon}"
                                                       Stroke="{StaticResource Warn}" Width="13" Height="13" Margin="0,0,10,0"/>
