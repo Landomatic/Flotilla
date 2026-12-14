@@ -431,7 +431,6 @@ public partial class InstalledView : UserControl
 
     void OnReviewUnresolved(object sender, RoutedEventArgs e) => Library.ReviewUnresolvedImports();
 
-    void OnCopyRegularProfiles(object sender, RoutedEventArgs e) => Library.CopyRegularProfiles();
 
     async void OnRepairWorkshop(object sender, RoutedEventArgs e)
     {

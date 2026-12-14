@@ -156,7 +156,7 @@
                 <StackPanel>
                     <DockPanel Style="{StaticResource Option}">
                         <ToggleButton DockPanel.Dock="Right" Style="{StaticResource Switch}" VerticalAlignment="Top" Margin="0,2,0,0"
-                                      IsEnabled="False" ToolTip="Unavailable in this release" IsChecked="{Binding Settings.CheckForUpdates}" Click="OnChanged" AutomationProperties.Name="Check for Flotilla updates when it starts"/>
+                                      ToolTip="Check Landomatic's Flotilla releases" IsChecked="{Binding Settings.CheckForUpdates}" Click="OnChanged" AutomationProperties.Name="Check for Flotilla updates when it starts"/>
                         <StackPanel>
                             <TextBlock Text="Check for Flotilla updates when it starts" Style="{StaticResource Label}"/>
                             <TextBlock x:Name="VersionText" Style="{StaticResource Hint}"/>

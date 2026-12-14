@@ -7,7 +7,7 @@ public sealed record ProfileCopyResult(int Added, int AlreadyPresent, string? Ba
 
 public static class ProfileImport
 {
-    public static ProfileCopyResult Copy(string source, string destination)
+    public static ProfileCopyResult Copy(string source, string destination, string copyLabel = "regular copy")
     {
         if (Path.GetFullPath(source).Equals(Path.GetFullPath(destination), StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException("Source and destination profile files must be different.");
@@ -26,11 +26,11 @@ public static class ProfileImport
         {
             bool Same(Profile p) => p.Mods.SequenceEqual(profile.Mods, StringComparer.OrdinalIgnoreCase)
                 && (p.Name.Equals(profile.Name, StringComparison.OrdinalIgnoreCase)
-                    || p.Name.StartsWith(profile.Name + " (regular copy", StringComparison.OrdinalIgnoreCase));
+                    || p.Name.StartsWith(profile.Name + " (" + copyLabel, StringComparison.OrdinalIgnoreCase));
             if (local.Any(Same)) { present++; continue; }
             var name = profile.Name;
             for (var n = 1; local.Any(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase)); n++)
-                name = profile.Name + (n == 1 ? " (regular copy)" : $" (regular copy {n})");
+                name = profile.Name + (n == 1 ? $" ({copyLabel})" : $" ({copyLabel} {n})");
             local.Add(profile with { Name = name });
             added++;
         }

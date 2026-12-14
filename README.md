@@ -6,7 +6,7 @@ Flotilla manages UBOAT mods, load order, saved profiles, and shared setups. This
 
 Get the Windows x64 Easy-Start ZIP from [Releases](https://github.com/Landomatic/Flotilla/releases). Close the previous instance, extract the ZIP into a new folder, and run `Flotilla.exe`. The ZIP includes English and Turkish start guides. The app is self-contained.
 
-Flotilla 0.1.18 uses the settings and profiles from earlier Import Test builds. This release and Harry149's original app share the game's active mod setup and Steam subscriptions.
+The 1.99.0 upgrade preview uses the original Flotilla data folder. On first run it copies compatible profiles, settings and backups from Import Test. Original settings win when both copies have a preference. Close all older copies before starting the preview. The app shares the game's active mod setup and Steam subscriptions with earlier builds.
 
 ## Changes since 0.1.11
 
@@ -16,7 +16,9 @@ Flotilla 0.1.18 uses the settings and profiles from earlier Import Test builds. 
 - **Workshop removal** asks before unsubscribing. Steam handles the Workshop files. **View on the Workshop** opens the item page.
 - **Version warnings** use the base UBOAT version when UBOAT Expanded changes the log's version label. Dependency warnings still apply.
 
-The Browse search clear button, Tour refresh, and creator-credits investigation are pending. Missing Workshop collaborators can still leave a mod page showing just the uploader.
+Browse and Installed both have a clear search button. The Tour covers the current menus. Creator credits refresh uploader-only cache entries sooner and still rely on the official Steam creator panel.
+
+**Settings > Check now** checks the stable releases in this repository. Enable background checks in Settings if you want them. Drafts and prereleases stay out of that update feed. The original executable still needs a one-time replacement or a bridge release from Harry149's repository.
 
 ## Build and test
 

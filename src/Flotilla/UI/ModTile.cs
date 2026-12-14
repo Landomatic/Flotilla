@@ -137,7 +137,7 @@ public sealed class ModTile : Observable
 
     public async Task LoadCreatorsAsync(bool fresh = false)
     {
-        if (lookingUp || !HasAuthor || (!fresh && creators is not null)) return;
+        if (lookingUp || !HasAuthor || (!fresh && creators is { Count: > 1 })) return;
         attemptedCreators = true;
         lookingUp = true;
         creatorLookupStatus = "Checking Steam's creator list…";

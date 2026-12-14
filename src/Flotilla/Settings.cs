@@ -44,6 +44,9 @@ public sealed class Settings
     public List<ulong> Favourites { get; set; } = [];
     public Dictionary<string, bool> Votes { get; set; } = [];
 
+    [System.Text.Json.Serialization.JsonExtensionData]
+    public Dictionary<string, JsonElement>? ExtraData { get; set; }
+
     public static Settings Load()
     {
         try

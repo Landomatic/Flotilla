@@ -53,6 +53,10 @@ handler.Status = HttpStatusCode.OK;
 var restartedService = new WorkshopCreators(http, root);
 Check((await restartedService.GetAsync(item.Id, fresh: true))?.Count == 3 && restartedService.Error(item.Id) is null,
     "fresh lookup bypasses the disk cache and can recover without deleting it");
+await File.WriteAllTextAsync(cache, JsonSerializer.Serialize(new CreatorCache(DateTime.UtcNow.AddMinutes(-5), [parsed[0]])));
+var beforeSingle = handler.Requests;
+Check((await restartedService.GetAsync(item.Id))?.Count == 3 && handler.Requests == beforeSingle + 1,
+    "an older uploader-only entry is checked again and replaced by the complete creator panel");
 var authorMods = await service.AuthorItemsAsync(parsed[1].Id, CancellationToken.None);
 Check(authorMods is not null && authorMods.SetEquals([3342143865UL, 3836632681UL]), "author lookup follows all pages and includes contributed items");
 Check(handler.AuthorPages == 3, "author pagination stops when no new items appear");
@@ -63,6 +67,13 @@ if (args.Length > 0)
 {
     var live = WorkshopCreators.Parse(await File.ReadAllTextAsync(args[0]));
     Check(live.Any(c => c.Id == parsed[0].Id && c.Name == "MaGlas") && live.Any(c => c.Id == parsed[1].Id && c.Name == "Landomatic"), "saved live WWRadio page resolves both official creators");
+}
+if (args.Length > 1)
+{
+    var pingu = WorkshopCreators.Parse(await File.ReadAllTextAsync(args[1]));
+    Check(pingu.Count >= 2 && pingu.Any(c => c.Name.Equals("Pingu", StringComparison.OrdinalIgnoreCase)),
+        "saved multiplayer page resolves Pingu and other officially credited creators");
+    Console.WriteLine("Multiplayer creators: " + string.Join(", ", pingu.Select(c => c.Name)));
 }
 Console.WriteLine($"{passed} creator assertions passed. Mock HTTP and temporary metadata only.");
 

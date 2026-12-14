@@ -12,13 +12,11 @@ public sealed record Update(string Version, string Notes, string Page, string Do
 
 public sealed class Updater(HttpClient http)
 {
-    public static bool IndependentBuild => true;
-
     string? etag;
     string? latest;
 
-    const string LatestRelease = "https://api.github.com/repos/Harry149/Flotilla/releases/latest";
-    const string Releases = "https://api.github.com/repos/Harry149/Flotilla/releases?per_page=100";
+    const string LatestRelease = "https://api.github.com/repos/Landomatic/Flotilla/releases/latest";
+    const string Releases = "https://api.github.com/repos/Landomatic/Flotilla/releases?per_page=100";
     const string AssetName = "Flotilla.exe";
     public const string Updated = "--updated";
 
@@ -38,11 +36,11 @@ public sealed class Updater(HttpClient http)
 
     public async Task<Update?> CheckAsync()
     {
-        if (IndependentBuild) return null;
         using var request = new HttpRequestMessage(HttpMethod.Get, LatestRelease);
         request.Headers.Accept.ParseAdd("application/vnd.github+json");
         if (etag is not null) request.Headers.TryAddWithoutValidation("If-None-Match", etag);
         using var response = await http.SendAsync(request);
+        if (response.StatusCode == System.Net.HttpStatusCode.NotFound) return null;
         if (response.StatusCode != System.Net.HttpStatusCode.NotModified)
         {
             response.EnsureSuccessStatusCode();
@@ -52,9 +50,18 @@ public sealed class Updater(HttpClient http)
         if (latest is null) return null;
 
         var update = Parse(latest);
-        if (update is null || !IsNewer(update.Version, Current)) return null;
+        if (update is null || !IsNewer(update.Version, Current)
+            || !ReleaseUrl(update.Page, "tag/") || !ReleaseUrl(update.Download, "download/")
+            || !update.Download.EndsWith("/" + AssetName, StringComparison.OrdinalIgnoreCase)
+            || update.Sha256 is not { Length: 64 } digest || !digest.All(Uri.IsHexDigit) || update.Size <= 0)
+            return null;
         return update.Sha256 is { } hash && await IsRunningAsync(hash) ? null : update;
     }
+
+    static bool ReleaseUrl(string value, string path) =>
+        Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps
+        && uri.IsDefaultPort && uri.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase)
+        && uri.AbsolutePath.StartsWith("/Landomatic/Flotilla/releases/" + path, StringComparison.OrdinalIgnoreCase);
 
     static string? ownHash;
 
@@ -79,7 +86,6 @@ public sealed class Updater(HttpClient http)
 
     public async Task<long?> DownloadsAsync()
     {
-        if (IndependentBuild) return null;
         using var request = new HttpRequestMessage(HttpMethod.Get, Releases);
         request.Headers.Accept.ParseAdd("application/vnd.github+json");
         using var response = await http.SendAsync(request);
@@ -150,7 +156,9 @@ public sealed class Updater(HttpClient http)
 
     public async Task<string> DownloadAsync(Update update, IProgress<double> progress, CancellationToken cancel = default)
     {
-        if (IndependentBuild) throw new InvalidOperationException("Automatic app updates are disabled.");
+        if (!ReleaseUrl(update.Download, "download/") || !update.Download.EndsWith("/" + AssetName, StringComparison.OrdinalIgnoreCase)
+            || update.Sha256 is not { Length: 64 } digest || !digest.All(Uri.IsHexDigit) || update.Size <= 0)
+            throw new IOException("This release does not have a verified Flotilla executable.");
         var target = Pending;
         if (await IsDownloadedAsync(target, update, cancel)) return target;
 
@@ -197,7 +205,6 @@ public sealed class Updater(HttpClient http)
 
     public static Process? Install(string downloaded, string arguments = "")
     {
-        if (IndependentBuild) return null;
         var current = Environment.ProcessPath!;
         var old = current + ".old";
         File.Delete(old);
@@ -205,13 +212,15 @@ public sealed class Updater(HttpClient http)
         try
         {
             File.Move(downloaded, current);
+            return Process.Start(new ProcessStartInfo(current, arguments) { UseShellExecute = true })
+                ?? throw new IOException("The updated Flotilla did not start.");
         }
         catch
         {
+            if (File.Exists(current)) File.Move(current, downloaded);
             File.Move(old, current);
             throw;
         }
-        return Process.Start(new ProcessStartInfo(current, arguments) { UseShellExecute = true });
     }
 
     // Right after an update the old copy is still closing, and Windows won't delete a running exe, so keep trying for a while.

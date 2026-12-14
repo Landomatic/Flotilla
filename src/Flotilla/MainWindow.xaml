@@ -271,9 +271,6 @@
                                         <DataTrigger Binding="{Binding Text, ElementName=SearchBox}" Value="">
                                             <Setter Property="Visibility" Value="Collapsed"/>
                                         </DataTrigger>
-                                        <DataTrigger Binding="{Binding IsChecked, ElementName=InstalledTab}" Value="False">
-                                            <Setter Property="Visibility" Value="Collapsed"/>
-                                        </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
                             </Button.Style>

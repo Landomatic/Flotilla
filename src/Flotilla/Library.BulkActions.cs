@@ -10,8 +10,8 @@ public sealed partial class Library
 {
     public HashSet<ulong> ManagedDownloadIds()
     {
-        var regular = new SteamCmd(Path.Combine(Path.GetDirectoryName(Paths.RegularProfiles)!, "steamcmd"));
-        return steam.InstalledManifests().Concat(regular.InstalledManifests())
+        var previous = new SteamCmd(Path.Combine(Paths.ImportTestData, "steamcmd"));
+        return steam.InstalledManifests().Concat(previous.InstalledManifests())
             .Where(item => item.Key > 0 && item.Value > 0).Select(item => item.Key).ToHashSet();
     }
 

@@ -10,6 +10,8 @@ public static class ErrorReports
 
     static readonly string Pending = Path.Combine(Paths.AppData, "unsent reports");
 
+    public static bool Enabled => false;
+
     public static string Write(Exception error) => Scrub(string.Join(Environment.NewLine,
         $"Flotilla {Updater.Current}",
         $"Windows {Environment.OSVersion.Version}, .NET {Environment.Version}",
@@ -27,7 +29,7 @@ public static class ErrorReports
 
     public static void Send(string report)
     {
-        if (Updater.IndependentBuild) return;
+        if (!Enabled) return;
         if (!Sailors.Enabled) return;
         _ = Task.Run(async () =>
         {
@@ -37,7 +39,7 @@ public static class ErrorReports
 
     public static async Task SendPendingAsync()
     {
-        if (Updater.IndependentBuild) return;
+        if (!Enabled) return;
         if (!Sailors.Enabled || !Directory.Exists(Pending)) return;
 
         foreach (var file in Directory.GetFiles(Pending, "*.txt").Take(10))

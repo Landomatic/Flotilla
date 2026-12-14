@@ -51,14 +51,6 @@ public sealed partial class Library : Observable
             installingFor = null;
             placeAfterInstall.Clear();
         };
-        // Refresh on every startup, including when test profiles already exist.
-        // Copy merges safely; it never activates a profile or overwrites edits.
-        if (File.Exists(Paths.RegularProfiles))
-        {
-            try { ProfileImport.Copy(Paths.RegularProfiles, profilesFile); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
-            { Status.Warn("Couldn't copy the regular profiles: " + e.Message); }
-        }
         foreach (var profile in ProfileStore.Load(profilesFile)) Profiles.Add(new ProfileItem(profile));
         requirements = Requirements.Load(requirementsFile);
         ModTile.FavouriteChanged += OnFavouriteChanged;
@@ -1292,21 +1284,6 @@ public sealed partial class Library : Observable
         if (FindProfile(name) is { } existing) existing.Profile = profile;
         else Profiles.Add(new ProfileItem(profile));
         StoreProfiles();
-    }
-
-    public void CopyRegularProfiles()
-    {
-        if (!File.Exists(Paths.RegularProfiles)) { Status.Warn("No regular Flotilla profiles were found on this computer."); return; }
-        try
-        {
-            var copied = ProfileImport.Copy(Paths.RegularProfiles, profilesFile);
-            Profiles.Clear();
-            foreach (var profile in ProfileStore.Load(profilesFile)) Profiles.Add(new ProfileItem(profile));
-            MarkProfiles();
-            Status.Say($"Copied {copied.Added} profiles; {copied.AlreadyPresent} were already present. The regular app's profiles and the active mod setup were not changed.");
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
-        { Status.Warn("Couldn't copy the regular profiles: " + e.Message); }
     }
 
     public void ReviewUnresolvedImports()

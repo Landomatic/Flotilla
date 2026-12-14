@@ -15,7 +15,7 @@ public partial class SettingsView : UserControl
         {
             if (!IsVisible || DataContext is not Library library) return;
 
-            VersionText.Text = $"Flotilla {Updater.Current}. Automatic app updates and error reports are disabled. This release uses the same Steam subscriptions and UBOAT installation as Harry149's original app.";
+            VersionText.Text = $"Flotilla {Updater.Current}. Updates come from Landomatic's GitHub releases. This release uses the original Flotilla settings location.";
             FolderText.Text = library.Settings.DataFolder is { Length: > 0 } custom
                 ? $"{custom}{(custom == Paths.Game ? "" : " (used after Flotilla restarts)")}"
                 : Paths.Game;
