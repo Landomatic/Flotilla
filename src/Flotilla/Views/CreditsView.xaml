@@ -45,7 +45,7 @@
                         </StackPanel>
 
                         <TextBlock Margin="0,20,0,0" FontSize="14.5" LineHeight="23" TextWrapping="Wrap" Foreground="{StaticResource Soft}"
-                                   Text="Flotilla is built and kept up to date by one person, in their spare time, for every captain who'd rather be at sea than sorting mod folders."/>
+                                   Text="Harry149 created Flotilla for UBOAT players. Landomatic maintains this release."/>
 
                         <TextBlock Margin="0,20,0,0" FontSize="14" FontWeight="SemiBold" Text="What your support pays for"/>
                         <DockPanel Style="{StaticResource Point}">

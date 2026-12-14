@@ -15,7 +15,7 @@ public partial class SettingsView : UserControl
         {
             if (!IsVisible || DataContext is not Library library) return;
 
-            VersionText.Text = $"Flotilla Import Test {Updater.Current}. Independent build based on older public source; official updates and automatic reporting are disabled. Your Steam account and UBOAT installation are shared with the normal app.";
+            VersionText.Text = $"Flotilla {Updater.Current}. Automatic app updates and error reports are disabled. This release uses the same Steam subscriptions and UBOAT installation as Harry149's original app.";
             FolderText.Text = library.Settings.DataFolder is { Length: > 0 } custom
                 ? $"{custom}{(custom == Paths.Game ? "" : " (used after Flotilla restarts)")}"
                 : Paths.Game;

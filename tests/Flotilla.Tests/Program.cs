@@ -18,6 +18,80 @@ void Check(bool ok, string what)
 
 string Show(IEnumerable<(string Key, bool Enabled)> mods) => string.Join(" ", mods.Select(m => m.Enabled ? m.Key : $"({m.Key})"));
 
+Console.WriteLine("Base UBOAT version");
+var steamLibrary = Path.Combine(temp, "secondary Steam library");
+var steamapps = Path.Combine(steamLibrary, "steamapps");
+var uboat = Path.Combine(steamapps, "common", "UBOAT");
+var playerSettings = Path.Combine(uboat, "UBOAT_Data", "globalgamemanagers");
+Directory.CreateDirectory(Path.GetDirectoryName(playerSettings)!);
+File.WriteAllText(Path.Combine(steamapps, "appmanifest_494840.acf"), """ "AppState" { "installdir" "UBOAT" "buildid" "100" } """);
+File.WriteAllBytes(Path.Combine(uboat, "UBOAT.exe"), []);
+var expanded = GameLog.Parse(["Game version: Uboat Expanded 0.9.3"]).GameVersion;
+
+void WritePlayerSettings(params string[] strings)
+{
+    using var stream = File.Create(playerSettings);
+    using var writer = new BinaryWriter(stream);
+    var header = new byte[48];
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(8), 22);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(20), 256);
+    System.Buffers.Binary.BinaryPrimitives.WriteInt64BigEndian(header.AsSpan(32), 512);
+    writer.Write(header);
+    writer.Write("2021.3.45f2"u8);
+    writer.Write((byte)0);
+    writer.Write(19);
+    writer.Write(false);
+    writer.Write(1);
+    writer.Write(129);
+    writer.Write(new byte[19]);
+    writer.Write(1);
+    stream.Position = (stream.Position + 3) & ~3L;
+    writer.Write(1L);
+    writer.Write(0L);
+    var size = stream.Position;
+    writer.Write(0u);
+    writer.Write(0);
+    stream.Position = 512;
+    foreach (var text in strings)
+    {
+        var bytes = System.Text.Encoding.ASCII.GetBytes(text);
+        writer.Write(bytes.Length);
+        writer.Write(bytes);
+        while (stream.Position % 4 != 0) writer.Write((byte)0);
+    }
+    var end = stream.Position;
+    stream.Position = size;
+    writer.Write((uint)(end - 512));
+}
+
+WritePlayerSettings("Deep Water Studio", "UBOAT", "2026.1-patch21");
+var installed = SteamLibrary.InstalledUboatVersion([Path.Combine(temp, "Steam"), steamLibrary, steamLibrary + Path.DirectorySeparatorChar]);
+Check(installed == "2026.1 Patch 21", "reads the base release from the secondary Steam library rather than its Unity version or Steam build ID");
+var forExpanded = UboatVersion.Resolve(installed, expanded, expanded);
+Check(forExpanded == "2026.1 Patch 21" && GameLog.Supports(["2026.1"], forExpanded)
+    && GameLog.Supports(["2026.1 patch 21"], forExpanded) && !GameLog.Supports(["2024.1 (Full Release)"], forExpanded),
+    "uses base release with UBE and preserves genuine version mismatches");
+Check(UboatVersion.Resolve(null, expanded, "2026.1 Patch 20") is null
+    && UboatVersion.Resolve(null, null, expanded) is null,
+    "an unverified base version suppresses warnings even if the saved value is stale or is a UBE release");
+Check(UboatVersion.Resolve(null, "2026.1 Patch 21", expanded) == "2026.1 Patch 21",
+    "a normal game-log release remains usable when installation metadata is unavailable");
+WritePlayerSettings("Deep Water Studio", "UBOAT", "2026.1-patch22");
+Check(UboatVersion.Resolve(SteamLibrary.InstalledUboatVersion([steamLibrary]), expanded, expanded) == "2026.1 Patch 22",
+    "reads updated installed metadata even if the game log and saved label are unchanged");
+WritePlayerSettings("Deep Water Studio", "UBOAT", "2026.1-patch22", "2026.1-patch21");
+Check(UboatVersion.ReadPlayerSettings(playerSettings) is null, "rejects ambiguous release fields");
+WritePlayerSettings("Wrong Studio", "UBOAT", "2026.1-patch21");
+Check(UboatVersion.ReadPlayerSettings(playerSettings) is null, "requires the UBOAT player identity");
+File.WriteAllBytes(playerSettings, [0, 1, 2]);
+Check(UboatVersion.ReadPlayerSettings(playerSettings) is null, "an unreadable Unity asset produces no version");
+
+if (args is [var actualLibrary, var expectedVersion])
+{
+    var actual = SteamLibrary.InstalledUboatVersion([actualLibrary]);
+    Check(actual == expectedVersion, $"installed Steam library reports {actual ?? "unknown"} (expected {expectedVersion})");
+}
+
 Console.WriteLine("Load order");
 Check(Show(ModList.Merge(["A", "B"], ["A", "X", "B"], ["A", "B", "X"])) == "A X B", "the game's own order is kept exactly");
 Check(Show(ModList.Merge(["A", "B", "C"], ["A", "C"], ["A", "B", "C"])) == "A (B) C", "a disabled mod keeps its place");
@@ -55,6 +129,13 @@ File.WriteAllText(launcher, """{"modList":[{"modName":"a","lastVersion":"1"},{"m
 new ModList(Path.Combine(temp, "launched", "modlist.txt"), Path.Combine(temp, "launched-order.txt")).Save([("b", true), ("a", true)]);
 var launcherText = File.ReadAllText(launcher);
 Check(launcherText.IndexOf("\"B\"") < launcherText.IndexOf("\"a\"") && launcherText.IndexOf("\"a\"") < launcherText.IndexOf("\"other\"") && launcherText.Contains("lastVersion") && launcherText.Contains("muted"), "the launcher's own list is put in the same order, keeping its other data");
+
+var removeList = new ModList(Path.Combine(temp, "launched", "modlist.txt"), Path.Combine(temp, "launched-order.txt"));
+File.WriteAllText(launcher, """{"modList":[{"modName":"steam:123"},{"modName":"123","lastVersion":"2"}],"muted":false}""");
+removeList.Save([("123", true)], removedWorkshopKey: "steam:123");
+launcherText = File.ReadAllText(launcher);
+Check(!launcherText.Contains("steam:123") && launcherText.Contains("\"123\"") && launcherText.Contains("lastVersion")
+    && removeList.Enabled().SequenceEqual(["123"]), "unsubscribing removes the Steam launcher entry and keeps its local twin enabled");
 
 Console.WriteLine("Profiles");
 var (profileOn, profileMissing) = ProfileStore.Resolve(["steam:1", "2", "Local Mod"], ["2", "local mod", "3", "steam:1"]);

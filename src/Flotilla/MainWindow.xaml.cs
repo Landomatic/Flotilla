@@ -20,9 +20,9 @@ public partial class MainWindow : Window
     static readonly TourStep[] Tour =
     [
         new("IconSonar", "Welcome to Flotilla",
-            "Flotilla finds, installs and organises your UBOAT mods. This independent test version also helps you copy profiles, match a friend's setup and keep downloads in the right place. Take a quick look around, or bring this tour back later with F1.",
+            "Flotilla finds, installs and organises your UBOAT mods. It also helps you copy profiles, match a friend's setup and keep downloads in the right place. Take a quick look around, or bring this tour back later with F1.",
             [
-                "This version keeps its own settings and profiles. It shares the game's mod files and active setup with regular Flotilla, so make changes in one app at a time.",
+                "This release uses your existing settings and profiles from the earlier test builds. It shares the game's mod files and active setup with Harry149's original app, so make changes in one app at a time.",
                 "Switching mods or applying a profile saves the changes straight away. Play UBOAT starts the game; it isn't an Apply button.",
                 "Close UBOAT and its launcher before changing mods. Flotilla reminds you if you forget.",
             ]),
@@ -44,8 +44,9 @@ public partial class MainWindow : Window
             "Installed shows mods found in your configured Mods folder and Steam Workshop libraries. Mods without their files can also appear as missing.",
             [
                 "Each row has Hidden, Off and On. Black Hidden disables it and hides it from the launcher. Grey Off keeps it listed without loading. Teal On makes it visible and loads it.",
-                "Drag the dots on the left to change the load order. Check the authors' instructions when mods change the same things.",
+                "Drag the dots to change the load order, or click a mod's number, type its new position, and press Enter. The number refers to the full list, even when filtered.",
                 "Double-click a mod to open its page. Right-click it for its folder, its Workshop page, settings and other available actions.",
+                "The trash button asks before unsubscribing from a Steam Workshop mod. Steam removes its files after you confirm.",
             ], Page: "installed"),
         new("IconGear", "Warnings, fixes and settings",
             "Flotilla keeps an eye on your mods so you don't have to.",
@@ -59,13 +60,14 @@ public partial class MainWindow : Window
             [
                 "Hide switched-off mods shows the mods that are on. Filters lets you choose All, On, Off or Hidden, then Local files, Workshop or Missing files. Off means the middle position, not Hidden.",
                 "Combine them to see, for example, only switched-off local mods. Local files includes older Flotilla downloads.",
-                "Search checks every installed mod by name or ID, pausing your filters. Clear the search to get your filters back, or choose Show all mods to clear them.",
+                "Search checks every installed mod by name or ID, pausing your filters. Click × beside search to resume your filters, or choose Show all mods to clear them.",
             ], Page: "installed"),
         new("IconLayers", "Save setups as profiles",
             "A profile remembers which mods are on and their order, so you can keep one setup for a full overhaul and another for a lighter game.",
             [
                 "Turn on the mods you want, then press + next to Profiles in the sidebar.",
                 "Click a profile to preview its mod list. Nothing changes until you press Switch to this profile. Switching saves straight away and tries to install any missing mods.",
+                "Right-click a profile and choose View Profile to see the saved order, or Filter by these mods to narrow the Installed list without switching profiles.",
                 "Save your setup before joining a friend, then switch back afterward. The profile's mods turn on and become visible in order; the others turn off and stay installed. Profiles save the enabled list, not a full Hidden/Off snapshot.",
                 "A profile saves the enabled list, not a copy of every mod's files. Right-click it to share, update, rename, reorder or delete it.",
             ], Page: "installed"),
@@ -127,14 +129,14 @@ public partial class MainWindow : Window
                 "Right-click shows Roll back to the previous version only when this app has a backup record for that local download. Steam subscriptions and manual local mods don't have it.",
                 "Rollback tries to restore saved local files. If only a version record was saved, it attempts an older download, which may fail. It doesn't roll back the published Workshop item.",
                 "Flotilla doesn't intercept or back up Steam subscription updates. Keeping it open doesn't change that, and a share code can't give a friend your backup.",
-                "This test app keeps its own backups outside the Mods folder. Regular Flotilla's backups aren't copied here. A backup record alone isn't proof that a restore will succeed.",
+                "This release keeps its own backups outside the Mods folder. Backups from Harry149's app aren't copied here. A backup record alone isn't proof that a restore will succeed.",
             ], Page: "installed"),
         new("IconUpdate", "Staying up to date",
             "Flotilla checks the Workshop every time it starts.",
             [
                 "A dot next to Installed means updates are ready. Update all gets them in one go.",
                 "When update notes are available, pressing Update on a Flotilla download shows them before proceeding.",
-                "Steam keeps subscribed mods up to date. This independent test app doesn't update itself from official releases; replace its EXE when you want a newer test build.",
+                "Steam keeps subscribed mods up to date. Get new versions of this app from Landomatic's Flotilla repository.",
             ], Page: "installed"),
         new("IconGear", "Make it yours in Settings",
             "Settings holds the switches for everything Flotilla does in the background.",
@@ -142,7 +144,7 @@ public partial class MainWindow : Window
                 "The cache option checks for changed mods when you press Play UBOAT. Switching a profile saves its list without running that launch-time cache check.",
                 "Install the mods a mod needs, warn about mods made for another UBOAT version, and check the game log after you play.",
                 "Data folder points to UBOAT's user data, usually on C:. Leave it there if that's where your game keeps it; it isn't the Steam Workshop download folder.",
-                "Count me as a sailor is available in Settings. When enabled, it sends a random installation ID and this build's version to Flotilla's server every four minutes while open. Automatic error reports and official app updates remain disabled in this test version.",
+                "Count me as a sailor is available in Settings. When enabled, it sends a random installation ID and this build's version to Flotilla's server every four minutes while open. Automatic error reports and app updates are disabled.",
             ], Page: "settings"),
         new("IconPlay", "Ready to dive",
             "Press Play UBOAT in the sidebar to start the game through Steam with your mods.",
@@ -172,6 +174,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Title = $"Flotilla {Updater.Current}";
         DataContext = library;
         RestorePlacement();
 
@@ -321,6 +324,12 @@ public partial class MainWindow : Window
         else Browse.Filter(SearchBox.Text);
     }
 
+    void OnClearSearch(object sender, RoutedEventArgs e)
+    {
+        SearchBox.Clear();
+        SearchBox.Focus();
+    }
+
     void SearchTag(string tag)
     {
         BrowseTab.IsChecked = true;
@@ -399,7 +408,7 @@ public partial class MainWindow : Window
         Reveal(SettingsPage, settings && open is null);
         Reveal(CreditsPage, credits && open is null);
         Reveal(Browse, !installed && !settings && !credits && open is null);
-        SearchBox.Visibility = (settings || credits) && open is null ? Visibility.Hidden : Visibility.Visible;
+        SearchArea.Visibility = (settings || credits) && open is null ? Visibility.Hidden : Visibility.Visible;
     }
 
     async void OfferRestart()
@@ -748,7 +757,7 @@ public partial class MainWindow : Window
 
         var comparison = library.CompareSetup(setup);
         if (library.SharedSettingsNotApplied)
-            comparison += "\n\nThis code also includes mod settings files. This independent test edition imports the mod list only; those settings files will not be applied.";
+            comparison += "\n\nThis code also includes mod settings files. Flotilla can import the mod list. The settings files will not be applied.";
         var same = comparison.StartsWith("You already");
         var answer = await Ask($"Setup {ShareCodes.Display(code)}: {setup.Count} {(setup.Count == 1 ? "mod" : "mods")}",
             same ? comparison : $"{comparison}\n\nYour current setup is saved in History first, so you can go back to it.",
@@ -845,8 +854,8 @@ public partial class MainWindow : Window
     {
         if (Sailors.Enabled) _ = SailAsync();
         await Task.CompletedTask;
-        DownloadsText.Text = "IMPORT TEST 0.1.11";
-        Downloads.ToolTip = "Independent test build based on Harry149's older public source. This is not official Flotilla 1.3.3. Installs/imports still change your real Steam subscriptions and UBOAT load list.";
+        DownloadsText.Text = $"FLOTILLA {Updater.Current}";
+        Downloads.ToolTip = "Flotilla by Landomatic, based on Harry149's original app. Installs and imports update your Steam subscriptions and UBOAT load list.";
         Downloads.Visibility = Visibility.Visible;
     }
 
@@ -930,7 +939,7 @@ public partial class MainWindow : Window
     {
         if (Updater.IndependentBuild)
         {
-            if (manual) library.Status.Say("Official updates are disabled in the independent test edition. Replace this test build manually.");
+            if (manual) library.Status.Say("Download new versions manually from Landomatic's Flotilla repository.");
             return;
         }
         if (preparing) return;
@@ -1106,6 +1115,17 @@ public partial class MainWindow : Window
         if (ProfileOf(sender) is { } item) library.ApplyProfile(item);
     }
 
+    void OnProfileFilter(object sender, RoutedEventArgs e)
+    {
+        if (ProfileOf(sender) is not { } item) return;
+        CloseMod();
+        InstalledTab.IsChecked = true;
+        clearingSearch = true;
+        SearchBox.Clear();
+        clearingSearch = false;
+        InstalledPage.SetProfileFilter(item);
+    }
+
     void OnProfilePreview(object sender, RoutedEventArgs e)
     {
         if (e.OriginalSource != sender || ProfileOf(sender) is not { } item) return;
@@ -1117,7 +1137,7 @@ public partial class MainWindow : Window
             var saved = item.Profile.RequestedSetup?.FirstOrDefault(m => m.Key.Equals(key, StringComparison.OrdinalIgnoreCase)
                 || ("steam:" + m.Key).Equals(key, StringComparison.OrdinalIgnoreCase));
             return new Views.ProfilePreviewRow(index + 1, installed?.Name ?? saved?.Name ?? key, key,
-                installed is null ? "Missing" : "Installed", installed?.Enabled == true ? "On" : "Off",
+                installed is not null, installed?.Activation.ToString() ?? "—",
                 installed?.Folder.Manifest?.Version ?? "Unknown");
         }).ToList();
         new Views.ProfilePreviewWindow(item.Name, rows, () => library.ApplyProfile(item)) { Owner = this }.Show();
@@ -1147,7 +1167,11 @@ public partial class MainWindow : Window
         if (ProfileOf(sender) is not { } item) return;
 
         var answer = await Ask($"Delete {item.Name}?", "Only the profile is deleted. Your mods stay installed, and the ones that are on stay on.", "Delete", danger: true);
-        if (answer is not null) library.DeleteProfile(item);
+        if (answer is not null)
+        {
+            library.DeleteProfile(item);
+            InstalledPage.ClearProfileFilter(item);
+        }
     }
 
     void OnProfileShare(object sender, RoutedEventArgs e)

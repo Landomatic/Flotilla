@@ -150,48 +150,55 @@
             </DockPanel>
         </Border>
 
-        <DockPanel Grid.Row="2" Margin="30,0,20,10">
-            <DockPanel.Style>
-                <Style TargetType="DockPanel">
-                    <Style.Triggers>
-                        <DataTrigger Binding="{Binding Installed.Count}" Value="0">
-                            <Setter Property="Visibility" Value="Collapsed"/>
-                        </DataTrigger>
-                    </Style.Triggers>
-                </Style>
-            </DockPanel.Style>
-            <ToggleButton x:Name="HideOff" DockPanel.Dock="Right" Style="{StaticResource PillToggle}" Content="Hide switched-off mods"
-                          Click="OnHideOff" ToolTip="Only show the mods that are switched on"/>
-            <Button x:Name="FiltersButton" DockPanel.Dock="Right" Style="{StaticResource Quiet}" Margin="0,0,14,0"
-                    Click="OnFilters" ToolTip="Filter this view by status and source. Does not change which mods are enabled.">
-                <TextBlock x:Name="FiltersLabel" Text="Filters"/>
-                <Button.ContextMenu>
-                    <ContextMenu>
-                        <MenuItem Header="Status">
-                            <MenuItem x:Name="StatusAll" Header="All" Tag="All" IsCheckable="True" Click="OnStatusFilter"/>
-                            <MenuItem x:Name="StatusOn" Header="On" Tag="On" IsCheckable="True" Click="OnStatusFilter"/>
-                            <MenuItem x:Name="StatusOff" Header="Off" Tag="Off" IsCheckable="True" Click="OnStatusFilter"/>
-                            <MenuItem x:Name="StatusHidden" Header="Hidden" Tag="Hidden" IsCheckable="True" Click="OnStatusFilter"/>
-                        </MenuItem>
-                        <MenuItem Header="Source">
-                            <MenuItem x:Name="SourceAll" Header="All" Tag="All" IsCheckable="True" Click="OnSourceFilter"/>
-                            <MenuItem x:Name="SourceLocal" Header="Local files" Tag="Local" IsCheckable="True" Click="OnSourceFilter" ToolTip="Manually installed local mods and older Flotilla downloads"/>
-                            <MenuItem x:Name="SourceWorkshop" Header="Workshop" Tag="Workshop" IsCheckable="True" Click="OnSourceFilter"/>
-                            <MenuItem x:Name="SourceMissing" Header="Missing files" Tag="Missing" IsCheckable="True" Click="OnSourceFilter"/>
-                        </MenuItem>
-                        <Separator/>
-                        <MenuItem Header="Show all mods (clear filters)" Click="OnClearFilters"/>
-                    </ContextMenu>
-                </Button.ContextMenu>
-            </Button>
-            <TextBlock x:Name="Hint" VerticalAlignment="Center" FontSize="12.5" Foreground="{StaticResource Faint}" TextTrimming="CharacterEllipsis"/>
-        </DockPanel>
+        <StackPanel Grid.Row="2" Margin="30,0,20,10">
+            <Button x:Name="ProfileFilterButton" Style="{StaticResource Quiet}" HorizontalAlignment="Left"
+                    Margin="0,0,0,6" Visibility="Collapsed" Click="OnClearProfileFilter"
+                    AutomationProperties.Name="Clear profile filter" ToolTip="Clear profile filter"/>
+            <DockPanel>
+                <DockPanel.Style>
+                    <Style TargetType="DockPanel">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Installed.Count}" Value="0">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </DockPanel.Style>
+                <ToggleButton x:Name="HideOff" DockPanel.Dock="Right" Style="{StaticResource PillToggle}" Content="Hide switched-off mods"
+                              Click="OnHideOff" ToolTip="Only show the mods that are switched on"/>
+                <Button x:Name="FiltersButton" DockPanel.Dock="Right" Style="{StaticResource Quiet}" Margin="0,0,14,0"
+                        Click="OnFilters">
+                    <TextBlock x:Name="FiltersLabel" Text="Filters" MaxWidth="260" TextTrimming="CharacterEllipsis"/>
+                    <Button.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem Header="Status">
+                                <MenuItem x:Name="StatusAll" Header="All" Tag="All" IsCheckable="True" Click="OnStatusFilter"/>
+                                <MenuItem x:Name="StatusOn" Header="On" Tag="On" IsCheckable="True" Click="OnStatusFilter"/>
+                                <MenuItem x:Name="StatusOff" Header="Off" Tag="Off" IsCheckable="True" Click="OnStatusFilter"/>
+                                <MenuItem x:Name="StatusHidden" Header="Hidden" Tag="Hidden" IsCheckable="True" Click="OnStatusFilter"/>
+                            </MenuItem>
+                            <MenuItem Header="Source">
+                                <MenuItem x:Name="SourceAll" Header="All" Tag="All" IsCheckable="True" Click="OnSourceFilter"/>
+                                <MenuItem x:Name="SourceLocal" Header="Local files" Tag="Local" IsCheckable="True" Click="OnSourceFilter" ToolTip="Manually installed local mods and older Flotilla downloads"/>
+                                <MenuItem x:Name="SourceWorkshop" Header="Workshop" Tag="Workshop" IsCheckable="True" Click="OnSourceFilter"/>
+                                <MenuItem x:Name="SourceMissing" Header="Missing files" Tag="Missing" IsCheckable="True" Click="OnSourceFilter"/>
+                            </MenuItem>
+                            <Separator/>
+                            <MenuItem x:Name="ClearProfileFilterMenu" Header="Clear profile filter" Visibility="Collapsed" Click="OnClearProfileFilter"/>
+                            <MenuItem Header="Show all mods (clear filters)" Click="OnClearFilters"/>
+                        </ContextMenu>
+                    </Button.ContextMenu>
+                </Button>
+                <TextBlock x:Name="Hint" VerticalAlignment="Center" FontSize="12.5" Foreground="{StaticResource Faint}" TextTrimming="CharacterEllipsis"/>
+            </DockPanel>
+        </StackPanel>
 
         <ListBox x:Name="Order" Grid.Row="3" Margin="28,0,20,16" ItemsSource="{Binding Installed}"
                  Background="Transparent" BorderThickness="0" Padding="0"
                  ItemContainerStyle="{StaticResource Row}"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                 ScrollViewer.CanContentScroll="False"
+                 ScrollViewer.CanContentScroll="True" VirtualizingPanel.ScrollUnit="Pixel"
+                 VirtualizingStackPanel.CleanUpVirtualizedItem="OnRowVirtualizing"
                  PreviewKeyDown="OnListKey" MouseDoubleClick="OnRowDoubleClick">
             <ListBox.ItemTemplate>
                 <DataTemplate>
@@ -199,7 +206,7 @@
                         <Grid.ContextMenu>
                             <ContextMenu>
                                 <MenuItem Header="Open mod page" Click="OnOpenPage"
-                                          Visibility="{Binding Tile, Converter={StaticResource VisibleWhenSet}}"/>
+                                          Visibility="{Binding WorkshopId, Converter={StaticResource VisibleWhenSet}}"/>
                                 <MenuItem Header="Open its folder" Click="OnOpenModFolder"
                                           Visibility="{Binding Folder.Path, Converter={StaticResource VisibleWhenSet}}"/>
                                 <MenuItem Header="View on the Workshop" Click="OnOpenWorkshop"
@@ -210,6 +217,7 @@
                                           Visibility="{Binding RollbackNote, Converter={StaticResource VisibleWhenSet}}"/>
                                 <Separator/>
                                 <MenuItem Header="Move to top" Click="OnMoveTop"/>
+                                <MenuItem Header="Move to position…" Click="OnMoveToPosition"/>
                                 <MenuItem Header="Move to bottom" Click="OnMoveBottom"/>
                                 <Separator/>
                                 <MenuItem Header="{Binding RemoveTip}" Click="OnRemoveNow"/>
@@ -217,7 +225,7 @@
                         </Grid.ContextMenu>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="36"/>
-                            <ColumnDefinition Width="24"/>
+                            <ColumnDefinition Width="46"/>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition/>
@@ -235,8 +243,52 @@
                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
 
-                        <TextBlock x:Name="Number" Grid.Column="1" Text="{Binding Ordinal}" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                   FontFamily="{StaticResource Display}" FontWeight="SemiBold" FontSize="15" Foreground="{StaticResource Muted}"/>
+                        <Border Grid.Column="1" Background="Transparent">
+                            <Border.ContextMenu>
+                                <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                                    <MenuItem Header="Move to position…" Click="OnMoveToPosition"/>
+                                </ContextMenu>
+                            </Border.ContextMenu>
+                            <TextBox x:Name="Number" Text="{Binding Ordinal, Mode=OneWay}" TextAlignment="Center"
+                                     VerticalAlignment="Center" Height="26" MaxLength="10"
+                                     FontFamily="{StaticResource Display}" FontWeight="SemiBold" FontSize="15"
+                                     ToolTip="Click, enter a position in the full load order, and press Enter"
+                                     AutomationProperties.Name="Load order position"
+                                     PreviewMouseLeftButtonDown="OnPositionClick" GotKeyboardFocus="OnPositionFocus"
+                                     LostKeyboardFocus="OnPositionBlur" PreviewKeyDown="OnPositionKey">
+                                <TextBox.Style>
+                                    <Style TargetType="TextBox">
+                                        <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+                                        <Setter Property="CaretBrush" Value="{StaticResource AccentLine}"/>
+                                        <Setter Property="SelectionBrush" Value="{StaticResource AccentRing}"/>
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="TextBox">
+                                                    <Border x:Name="PositionFrame" Background="Transparent" BorderBrush="Transparent"
+                                                            BorderThickness="1" CornerRadius="{StaticResource RoundSmall}">
+                                                        <ScrollViewer x:Name="PART_ContentHost" Margin="3,0" VerticalAlignment="Center"/>
+                                                    </Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter TargetName="PositionFrame" Property="BorderBrush" Value="{StaticResource Line}"/>
+                                                        </Trigger>
+                                                        <Trigger Property="IsKeyboardFocused" Value="True">
+                                                            <Setter TargetName="PositionFrame" Property="Background" Value="{StaticResource Surface}"/>
+                                                            <Setter TargetName="PositionFrame" Property="BorderBrush" Value="{StaticResource AccentLine}"/>
+                                                        </Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                        <Style.Triggers>
+                                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                                <Setter Property="Foreground" Value="{StaticResource Text}"/>
+                                            </Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBox.Style>
+                            </TextBox>
+                        </Border>
 
                         <UniformGrid Grid.Column="2" Columns="3" Width="150" Height="28" Margin="16,0,0,0"
                                      ToolTip="{Binding ActivationToolTip}" AutomationProperties.Name="{Binding ActivationToolTip}">

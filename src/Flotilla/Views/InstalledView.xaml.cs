@@ -1,3 +1,5 @@
+using System.Collections.Specialized;
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -21,6 +23,10 @@ public partial class InstalledView : UserControl
     static readonly IEasingFunction Ease = new QuadraticEase { EasingMode = EasingMode.EaseOut };
 
     readonly DispatcherTimer edgeScroll = new() { Interval = TimeSpan.FromMilliseconds(16) };
+    readonly DispatcherTimer searchDelay = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(120) };
+    DispatcherOperation? filterRefresh;
+    DispatcherOperation? hintRefresh;
+    ProfileItem? profileFilter;
     InstalledMod? pressed;
     Point pressedAt;
     ScrollViewer? scroller;
@@ -30,23 +36,56 @@ public partial class InstalledView : UserControl
     {
         InitializeComponent();
         edgeScroll.Tick += (_, _) => EdgeScroll();
+        searchDelay.Tick += (_, _) =>
+        {
+            searchDelay.Stop();
+            ApplyFilter();
+        };
         Order.Loaded += (_, _) =>
         {
             if (Visuals.Find<ScrollViewer>(Order) is { } viewer) ScrollFade.SetEnabled(viewer, true);
         };
         DataContextChanged += (_, e) =>
         {
+            if (e.OldValue is Library previous)
+            {
+                previous.PropertyChanged -= OnLibraryChanged;
+                previous.InstalledRenumbered -= OnInstalledRenumbered;
+                previous.Installed.CollectionChanged -= OnInstalledChanged;
+            }
             if (e.NewValue is Library library)
             {
+                library.PropertyChanged += OnLibraryChanged;
+                library.InstalledRenumbered += OnInstalledRenumbered;
+                library.Installed.CollectionChanged += OnInstalledChanged;
                 UpdateFilterControls();
-                library.PropertyChanged += (_, change) =>
-                {
-                    if (change.PropertyName is nameof(Library.BisectTitle)) ShowBisectButtons();
-                    if (change.PropertyName is nameof(Library.InstalledSummary)) ApplyFilter();
-                };
                 ApplyFilter();
             }
         };
+    }
+
+    void OnLibraryChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(Library.BisectTitle)) ShowBisectButtons();
+    }
+
+    void OnInstalledRenumbered()
+    {
+        if (query.Length == 0 && StatusFilter != InstalledStatusFilter.All) QueueFilterRefresh();
+    }
+
+    void OnInstalledChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (profileFilter is not null && e.Action != NotifyCollectionChangedAction.Move)
+            QueueFilterRefresh();
+        else if (hintRefresh?.Status != DispatcherOperationStatus.Pending)
+            hintRefresh = Dispatcher.InvokeAsync(UpdateFilterHint, DispatcherPriority.Background);
+    }
+
+    void QueueFilterRefresh()
+    {
+        if (filterRefresh?.Status != DispatcherOperationStatus.Pending)
+            filterRefresh = Dispatcher.InvokeAsync(() => ApplyFilter(), DispatcherPriority.Background);
     }
 
     public event Action? BrowseRequested;
@@ -112,7 +151,7 @@ public partial class InstalledView : UserControl
 
     string query = "";
 
-    bool Filtering => query.Length > 0 || StatusFilter != InstalledStatusFilter.All || SourceFilter != InstalledSourceFilter.All;
+    bool Filtering => query.Length > 0 || profileFilter is not null || StatusFilter != InstalledStatusFilter.All || SourceFilter != InstalledSourceFilter.All;
 
     InstalledStatusFilter StatusFilter => Library.Settings.ModStatusFilter
         ?? (Library.Settings.HideSwitchedOff ? InstalledStatusFilter.On : InstalledStatusFilter.All);
@@ -120,8 +159,42 @@ public partial class InstalledView : UserControl
 
     public void Filter(string text)
     {
-        query = text.Trim();
-        if (DataContext is Library) UpdateFilterControls();
+        var next = text.Trim();
+        if (query == next) return;
+        var searchWasActive = query.Length > 0;
+        query = next;
+        if (DataContext is not Flotilla.Library) return;
+        if (searchWasActive != (query.Length > 0)) UpdateFilterControls();
+        searchDelay.Stop();
+        if (query.Length == 0) ApplyFilter();
+        else searchDelay.Start();
+    }
+
+    public void SetProfileFilter(ProfileItem? item)
+    {
+        if (profileFilter is not null) profileFilter.PropertyChanged -= OnProfileFilterChanged;
+        profileFilter = item;
+        if (profileFilter is not null) profileFilter.PropertyChanged += OnProfileFilterChanged;
+        if (item is not null)
+        {
+            query = "";
+            searchDelay.Stop();
+        }
+        UpdateFilterControls();
+        ApplyFilter();
+    }
+
+    public void ClearProfileFilter(ProfileItem item)
+    {
+        if (profileFilter == item) SetProfileFilter(null);
+    }
+
+    void OnClearProfileFilter(object sender, RoutedEventArgs e) => SetProfileFilter(null);
+
+    void OnProfileFilterChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(ProfileItem.Profile)) return;
+        UpdateFilterControls();
         ApplyFilter();
     }
 
@@ -160,6 +233,8 @@ public partial class InstalledView : UserControl
     {
         Library.Settings.ModStatusFilter = InstalledStatusFilter.All;
         Library.Settings.ModSourceFilter = InstalledSourceFilter.All;
+        if (profileFilter is not null) profileFilter.PropertyChanged -= OnProfileFilterChanged;
+        profileFilter = null;
         SaveFilters();
     }
 
@@ -174,26 +249,51 @@ public partial class InstalledView : UserControl
     void UpdateFilterControls()
     {
         HideOff.IsEnabled = FiltersButton.IsEnabled = query.Length == 0;
+        ProfileFilterButton.Visibility = profileFilter is null ? Visibility.Collapsed : Visibility.Visible;
+        ProfileFilterButton.Content = profileFilter is null ? null
+            : $"Profile: {profileFilter.Name}{(query.Length > 0 ? " (paused)" : "")}  ×";
         HideOff.IsChecked = StatusFilter == InstalledStatusFilter.On;
         foreach (var item in new[] { StatusAll, StatusOn, StatusOff, StatusHidden }) item.IsChecked = (string)item.Tag == StatusFilter.ToString();
         foreach (var item in new[] { SourceAll, SourceLocal, SourceWorkshop, SourceMissing }) item.IsChecked = (string)item.Tag == SourceFilter.ToString();
         var labels = new List<string>();
         if (StatusFilter != InstalledStatusFilter.All) labels.Add(StatusFilter.ToString());
         if (SourceFilter != InstalledSourceFilter.All) labels.Add(SourceFilter == InstalledSourceFilter.Local ? "Local" : SourceFilter.ToString());
-        FiltersLabel.Text = query.Length > 0 ? "Filters paused for search"
-            : labels.Count == 0 ? "Filters" : "Filters: " + string.Join(" · ", labels);
+        if (profileFilter is not null) labels.Add($"Profile: {profileFilter.Name}");
+        ClearProfileFilterMenu.Visibility = profileFilter is null ? Visibility.Collapsed : Visibility.Visible;
+        ClearProfileFilterMenu.ToolTip = profileFilter?.Name;
+
+        var summary = labels.Count == 0 ? "Filters" : "Filters: " + string.Join(" · ", labels);
+        FiltersLabel.Text = query.Length > 0 ? "Filters paused for search" : summary;
+        FiltersButton.ToolTip = labels.Count == 0 ? "Filter this view by status, source, or saved profile." : summary;
     }
 
     void ApplyFilter()
     {
-        if (drag is not null) return;
+        if (drag is not null || (searchDelay.IsEnabled && query.Length > 0)) return;
+        if (filterRefresh?.Status == DispatcherOperationStatus.Pending) filterRefresh.Abort();
 
         var text = query;
         var status = StatusFilter;
         var source = SourceFilter;
-        Order.Items.Filter = !Filtering ? null
-            : item => item is InstalledMod mod && InstalledFilters.Matches(mod.Enabled, mod.Source, status, source, text, mod.Name, mod.Key, mod.IsHidden);
+        var keys = text.Length == 0 && profileFilter is not null
+            ? ProfileStore.Resolve(Library.Installed.Where(m => m.Source != ModSource.Missing).Select(m => m.Key),
+                profileFilter.Profile.Mods).On.ToHashSet(StringComparer.OrdinalIgnoreCase)
+            : null;
+        if (Filtering)
+        {
+            Order.Items.Filter = item => item is InstalledMod mod
+                && (keys is null || mod.Source != ModSource.Missing && keys.Contains(mod.Key))
+                && InstalledFilters.Matches(mod.Enabled, mod.Source, status, source, text, mod.Name, mod.Key, mod.IsHidden);
+        }
+        else if (Order.Items.Filter is not null) Order.Items.Filter = null;
 
+        UpdateFilterHint();
+    }
+
+    void UpdateFilterHint()
+    {
+        if (DataContext is not Flotilla.Library || searchDelay.IsEnabled || drag is not null) return;
+        var text = query;
         Hint.Text = Filtering
             ? text.Length > 0 ? $"{Order.Items.Count} matches across all installed mods. Filters are paused."
                 : $"{Order.Items.Count} of {Library.Installed.Count} mods shown. Filters only change this view."
@@ -281,15 +381,30 @@ public partial class InstalledView : UserControl
 
     static InstalledMod? ModOf(object sender) => ((FrameworkElement)sender).DataContext as InstalledMod;
 
-    void OnRowDoubleClick(object sender, MouseButtonEventArgs e)
+    async void OnRowDoubleClick(object sender, MouseButtonEventArgs e)
     {
-        if (e.OriginalSource is not DependencyObject source || Visuals.Ancestor<ButtonBase>(source) is not null) return;
-        if (Visuals.Ancestor<ListBoxItem>(source)?.DataContext is InstalledMod { Tile: { } tile }) OpenRequested?.Invoke(tile);
+        if (e.OriginalSource is not DependencyObject source || Visuals.Ancestor<ButtonBase>(source) is not null
+            || Visuals.Ancestor<TextBox>(source) is not null) return;
+        if (Visuals.Ancestor<ListBoxItem>(source)?.DataContext is InstalledMod mod) await OpenInstalledPageAsync(mod);
     }
 
-    void OnOpenPage(object sender, RoutedEventArgs e)
+    async void OnOpenPage(object sender, RoutedEventArgs e)
     {
-        if (ModOf(sender) is { Tile: { } tile }) OpenRequested?.Invoke(tile);
+        if (ModOf(sender) is { } mod) await OpenInstalledPageAsync(mod);
+    }
+
+    async Task OpenInstalledPageAsync(InstalledMod mod)
+    {
+        if (mod.WorkshopId is not { } id) return;
+        if ((mod.Tile ?? await Library.TileForAsync(id)) is { } tile)
+        {
+            mod.Tile = tile;
+            OpenRequested?.Invoke(tile);
+            return;
+        }
+
+        Library.Status.Say("Steam did not provide details for Flotilla. Opening the page in Steam.");
+        Shell.OpenInSteam(id);
     }
 
     void OnOpenModFolder(object sender, RoutedEventArgs e)
@@ -349,6 +464,49 @@ public partial class InstalledView : UserControl
 
     void OnMoveBottom(object sender, RoutedEventArgs e) => MoveTo(sender, int.MaxValue);
 
+    void OnMoveToPosition(object sender, RoutedEventArgs e)
+    {
+        if (ModOf(sender) is not { } mod) return;
+        if (Order.ItemContainerGenerator.ContainerFromItem(mod) is ListBoxItem row && Visuals.Find<TextBox>(row) is { } entry)
+            Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+            {
+                entry.Focus();
+                entry.SelectAll();
+            });
+    }
+
+    void OnPositionClick(object sender, MouseButtonEventArgs e)
+    {
+        var entry = (TextBox)sender;
+        if (entry.IsKeyboardFocused) return;
+        entry.Focus();
+        e.Handled = true;
+    }
+
+    void OnPositionFocus(object sender, KeyboardFocusChangedEventArgs e) => ((TextBox)sender).SelectAll();
+
+    void OnPositionBlur(object sender, KeyboardFocusChangedEventArgs e) =>
+        ((TextBox)sender).GetBindingExpression(TextBox.TextProperty)?.UpdateTarget();
+
+    void OnPositionKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key is not (Key.Enter or Key.Escape)) return;
+        e.Handled = true;
+        var entry = (TextBox)sender;
+        if (e.Key == Key.Enter && ModOf(entry) is { } mod)
+        {
+            if (!int.TryParse(entry.Text, out var target) || target < 1 || target > Library.Installed.Count)
+            {
+                Library.Status.Warn($"Enter a whole number from 1 to {Library.Installed.Count}.");
+                entry.SelectAll();
+                return;
+            }
+            Library.Move(mod, target - 1);
+        }
+        entry.GetBindingExpression(TextBox.TextProperty)?.UpdateTarget();
+        Order.Focus();
+    }
+
     void MoveTo(object sender, int index)
     {
         if (((FrameworkElement)sender).DataContext is InstalledMod mod) Library.Move(mod, index);
@@ -358,7 +516,18 @@ public partial class InstalledView : UserControl
     {
         if (((FrameworkElement)sender).DataContext is not InstalledMod mod) return;
 
-        if (mod.Confirming || mod.Source is ModSource.Steam or ModSource.Missing)
+        if (mod.Source == ModSource.Steam)
+        {
+            if (Library.Busy) { Library.Status.Warn("Wait for the current mod operation to finish."); return; }
+            if (Library.GameIsRunning()) { Library.Status.Warn("Close UBOAT and its launcher before uninstalling mods."); return; }
+            if (MessageBox.Show(Window.GetWindow(this),
+                $"Unsubscribe from {mod.Name}? Steam will remove its Workshop files. You may need access to subscribe again if it's private or unlisted.",
+                "Uninstall Workshop mod", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK)
+                await Library.RemoveWorkshopAsync(mod);
+            return;
+        }
+
+        if (mod.Confirming || mod.Source == ModSource.Missing)
         {
             mod.Confirming = false;
             Library.Remove(mod);
@@ -372,7 +541,8 @@ public partial class InstalledView : UserControl
 
     void OnListKey(object sender, KeyEventArgs e)
     {
-        if (e.Key != Key.System || Filtering || Order.SelectedItem is not InstalledMod mod) return;
+        if (e.Key != Key.System || Order.SelectedItem is not InstalledMod mod
+            || e.OriginalSource is DependencyObject source && Visuals.Ancestor<TextBox>(source) is not null) return;
 
         var index = Order.Items.IndexOf(mod);
         var target = e.SystemKey switch
@@ -385,7 +555,7 @@ public partial class InstalledView : UserControl
         };
         if (target < 0 || target >= Order.Items.Count) return;
 
-        Library.Move(mod, Library.Installed.IndexOf((InstalledMod)Order.Items[target]));
+        Library.Move(mod, FullListIndexAt(target));
         Order.SelectedItem = mod;
         (Order.ItemContainerGenerator.ContainerFromItem(mod) as ListBoxItem)?.Focus();
         e.Handled = true;
@@ -402,16 +572,16 @@ public partial class InstalledView : UserControl
         public bool Settling { get; set; }
     }
 
+    void OnRowVirtualizing(object sender, CleanUpVirtualizedItemEventArgs e)
+    {
+        if (ReferenceEquals(e.Value, pressed) || ReferenceEquals(e.UIElement, drag?.Item))
+            e.Cancel = true;
+    }
+
     void OnGripDown(object sender, MouseButtonEventArgs e)
     {
         if (drag is not null) return;
-        if (Filtering)
-        {
-            Library.Status.Say("Clear the search and filters to change the load order.");
-            e.Handled = true;
-            return;
-        }
-
+        Order.Focus();
         var grip = (FrameworkElement)sender;
         pressed = grip.DataContext as InstalledMod;
         pressedAt = e.GetPosition(Order);
@@ -462,11 +632,11 @@ public partial class InstalledView : UserControl
         if (drag is not { } d) return;
 
         var last = Order.Items.Count - 1;
+        if (last < 0) return;
         var offset = Math.Clamp(PointerY() - d.StartY, -d.From * d.Step, (last - d.From) * d.Step);
         ((TranslateTransform)d.Item.RenderTransform).Y = offset;
 
         var target = Math.Clamp((int)Math.Round(d.From + offset / d.Step), 0, last);
-        if (target == d.Target) return;
         d.Target = target;
 
         for (var i = 0; i <= last; i++)
@@ -476,8 +646,18 @@ public partial class InstalledView : UserControl
             var shift = i > d.From && i <= target ? -d.Step
                 : i < d.From && i >= target ? d.Step
                 : 0;
-            if (row.RenderTransform is not TranslateTransform slide) row.RenderTransform = slide = new TranslateTransform();
-            slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(shift, SlideTime) { EasingFunction = Ease });
+            if (row.RenderTransform is not TranslateTransform slide)
+            {
+                if (shift == 0) continue;
+                row.RenderTransform = slide = new TranslateTransform();
+            }
+            if (!Equals(slide.GetAnimationBaseValue(TranslateTransform.YProperty), shift))
+            {
+                var previous = slide.Y;
+                slide.Y = shift;
+                slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(previous, shift, SlideTime)
+                { EasingFunction = Ease, FillBehavior = FillBehavior.Stop });
+            }
         }
     }
 
@@ -505,6 +685,11 @@ public partial class InstalledView : UserControl
         d.Item.RenderTransform.BeginAnimation(TranslateTransform.YProperty, place);
     }
 
+    int FullListIndexAt(int visibleIndex) =>
+        visibleIndex >= 0 && visibleIndex < Order.Items.Count && Order.Items[visibleIndex] is InstalledMod target
+            ? Library.Installed.IndexOf(target)
+            : -1;
+
     void Place(Drag d)
     {
         foreach (var mod in Library.Installed)
@@ -514,9 +699,10 @@ public partial class InstalledView : UserControl
             row.Effect = null;
             Panel.SetZIndex(row, 0);
         }
-        var target = d.Target != d.From ? Library.Installed.IndexOf((InstalledMod)Order.Items[d.Target]) : -1;
+        var target = d.Target != d.From ? FullListIndexAt(d.Target) : -1;
         drag = null;
 
         if (target >= 0) Library.Move(d.Mod, target);
+        ApplyFilter();
     }
 }

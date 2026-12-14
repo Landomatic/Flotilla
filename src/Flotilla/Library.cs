@@ -20,6 +20,7 @@ public sealed partial class Library : Observable
     readonly Installer installer;
     readonly Dictionary<ulong, RequirementList> requirements;
     readonly HashSet<string> placeAfterInstall = new(StringComparer.OrdinalIgnoreCase);
+    readonly HashSet<ulong> awaitingWorkshopRemoval = [];
     Dictionary<ulong, ModTile> tiles = [];
     readonly string historyFile = Path.Combine(Paths.AppData, "history.json");
     readonly string bisectFile = Path.Combine(Paths.AppData, "bisect.json");
@@ -34,6 +35,7 @@ public sealed partial class Library : Observable
     ModFingerprints? lastPrints;
     DateTime lastLogTime;
     bool checkingLog;
+    string? baseGameVersion;
     bool refreshing;
 
     public Library()
@@ -41,7 +43,7 @@ public sealed partial class Library : Observable
         installer = new Installer(steam, Paths.Mods, Status)
         {
             Subscribes = tile => Settings.InstallAsSubscriptions && Installed.All(m => m.WorkshopId != tile.Id),
-            Subscriber = SteamDirectImport.SubscribeAsync
+            Subscriber = SubscribeWorkshopAsync
         };
         installer.Installed += OnInstalled;
         installer.Finished += () =>
@@ -64,12 +66,13 @@ public sealed partial class Library : Observable
 
     public Settings Settings { get; } = Settings.Load();
     public StatusLine Status { get; } = new();
-    public string GameVersion => Settings.GameVersion ?? "not known yet";
+    public string GameVersion => baseGameVersion ?? "not known yet";
     public ObservableCollection<InstalledMod> Installed { get; } = [];
     public ObservableCollection<ProfileItem> Profiles { get; } = [];
     public IReadOnlyList<ModTile> Tiles { get; private set => Set(ref field, value); } = [];
     public IReadOnlyList<ulong> FeaturedIds { get; private set => Set(ref field, value); } = [];
     public string? WorkshopError { get; private set => Set(ref field, value); }
+    public event Action? InstalledRenumbered;
     public string InstalledSummary { get; private set => Set(ref field, value); } = "";
     public int UpdateCount { get; private set => Set(ref field, value); }
     public string ToggleAllLabel { get; private set => Set(ref field, value); } = "Turn all on";
@@ -135,7 +138,7 @@ public sealed partial class Library : Observable
                 Resting = resting;
                 RestingChanged?.Invoke();
             }
-            if (wasRunning && !running && (Settings.CheckGameLog || bisect is not null))
+            if (wasRunning && !running)
             {
                 await Task.Delay(TimeSpan.FromSeconds(2));
                 await CheckGameLogAsync();
@@ -178,7 +181,7 @@ public sealed partial class Library : Observable
     public async Task CheckGameLogAsync()
     {
         var written = File.Exists(Paths.GameLog) ? File.GetLastWriteTimeUtc(Paths.GameLog) : default;
-        if (written == default || written == lastLogTime || checkingLog) return;
+        if (checkingLog) return;
 
         checkingLog = true;
         GameLog log;
@@ -186,7 +189,8 @@ public sealed partial class Library : Observable
         try
         {
             await ReadGameVersionAsync();
-            if (!Settings.CheckGameLog && bisect is null || GameIsRunning()) return;
+            if (written == default || written == lastLogTime
+                || !Settings.CheckGameLog && bisect is null || GameIsRunning()) return;
 
             var mods = Installed.Where(m => m.Source != ModSource.Missing).Select(m => (m.Key, m.Name, m.Folder.Path)).ToList();
             (log, prints) = await Task.Run(() =>
@@ -229,18 +233,32 @@ public sealed partial class Library : Observable
 
     async Task ReadGameVersionAsync()
     {
-        try
+        var logPath = Paths.GameLog;
+        var saved = Settings.GameVersion;
+        var (installed, reported) = await Task.Run(() =>
         {
-            if (await Task.Run(() => GameLog.Parse(ReadShared(Paths.GameLog).Take(200)).GameVersion) is not { } version) return;
-            if (version == Settings.GameVersion) return;
-
-            Settings.GameVersion = version;
+            var installed = SteamLibrary.InstalledUboatVersion();
+            string? reported = null;
+            try
+            {
+                if (File.Exists(logPath)) reported = GameLog.Parse(ReadShared(logPath).Take(200)).GameVersion;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            return (installed, reported);
+        });
+        if (reported is not null && reported != Settings.GameVersion)
+        {
+            // Keep the reported environment for log diagnostics, community votes, and cache handling.
+            Settings.GameVersion = reported;
             Settings.Save();
-            Raise(nameof(GameVersion));
-            foreach (var tile in Tiles) tile.ShowGame(version);
-            UpdateIssues();
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+
+        var version = UboatVersion.Resolve(installed, reported, saved);
+        if (version == baseGameVersion) return;
+        baseGameVersion = version;
+        Raise(nameof(GameVersion));
+        foreach (var tile in Tiles) tile.ShowGame(version);
+        UpdateIssues();
     }
 
     static IEnumerable<string> ReadShared(string path)
@@ -318,7 +336,7 @@ public sealed partial class Library : Observable
     void UpdateIssues()
     {
         var log = Settings.CheckGameLog ? lastLog : null;
-        var game = Settings.WarnGameVersion ? Settings.GameVersion : null;
+        var game = Settings.WarnGameVersion ? baseGameVersion : null;
 
         foreach (var mod in Installed)
         {
@@ -445,7 +463,7 @@ public sealed partial class Library : Observable
         Save();
     }
 
-    async Task<ModTile?> TileForAsync(ulong id)
+    internal async Task<ModTile?> TileForAsync(ulong id)
     {
         if (Find(id) is { } known) return known;
         try
@@ -453,7 +471,7 @@ public sealed partial class Library : Observable
             if ((await workshop.DetailsAsync([id])).FirstOrDefault() is not { } item) return null;
             var tile = new ModTile(item);
             tile.LoadFavourite(Settings.Favourites.Contains(id));
-            tile.ShowGame(Settings.GameVersion);
+            tile.ShowGame(baseGameVersion);
             tiles[id] = tile;
             return tile;
         }
@@ -1021,7 +1039,7 @@ public sealed partial class Library : Observable
         Save();
     }
 
-    public bool Save(string reason = "Changed mods")
+    public bool Save(string reason = "Changed mods", string? removedWorkshopKey = null)
     {
         if (GameIsRunning())
         {
@@ -1036,7 +1054,7 @@ public sealed partial class Library : Observable
                 SteamLibrary.SubscriptionFiles().ToList(), Settings.SyncSteamOrder,
                 [Paths.ModList, Path.Combine(Paths.AppData, "order.txt"), Path.Combine(Paths.Game, "Launcher", "launcherdata")]);
             change.Apply();
-            modList.Save(Installed.Select(m => (m.Key, m.Enabled)));
+            modList.Save(Installed.Select(m => (m.Key, m.Enabled)), removedWorkshopKey);
             change.Commit();
             if (change.SteamChanged)
             {
@@ -1085,14 +1103,51 @@ public sealed partial class Library : Observable
             Status.Say($"Restored your setup from {item.When}.");
     }
 
+    async Task<ImportAttempt> SubscribeWorkshopAsync(ulong id)
+    {
+        var attempt = await SteamDirectImport.SubscribeAsync(id);
+        if (attempt.Success) awaitingWorkshopRemoval.Remove(id);
+        return attempt;
+    }
+
+    public async Task RemoveWorkshopAsync(InstalledMod mod)
+    {
+        if (mod.Source != ModSource.Steam || !Installed.Contains(mod)) return;
+        if (Busy) { Status.Warn("Wait for the current mod operation to finish."); return; }
+        if (GameIsRunning()) { Status.Warn("Close UBOAT and its launcher before uninstalling mods."); return; }
+
+        Importing = true;
+        Status.Work("Uninstalling Workshop mod", $"Waiting for Steam to unsubscribe from {mod.Name}");
+        try
+        {
+            var result = await BulkModRemoval.RunAsync([mod.Folder], SteamDirectImport.UnsubscribeAsync, GameIsRunning);
+            if (result.Failures.FirstOrDefault() is { } failure)
+            {
+                Status.Warn($"Couldn't unsubscribe from {mod.Name}. {failure.Reason}");
+                return;
+            }
+
+            // Steam may confirm before its content directory disappears from disk.
+            awaitingWorkshopRemoval.Add(mod.WorkshopId!.Value);
+            var current = Installed.FirstOrDefault(m => m.Source == ModSource.Steam
+                && m.Key.Equals(mod.Key, StringComparison.OrdinalIgnoreCase));
+            if (current is not null) Installed.Remove(current);
+            if (Save($"Unsubscribed from {mod.Name}", removedWorkshopKey: mod.Key))
+                Status.Say($"Unsubscribed from {mod.Name}. Steam removes the Workshop files.");
+            else
+                Status.Warn($"Steam unsubscribed from {mod.Name}, but Flotilla couldn't update the launcher list. {Status.Message}");
+            SyncTiles();
+        }
+        catch (System.ComponentModel.Win32Exception e)
+        {
+            Status.Warn($"Couldn't start the Steam unsubscribe for {mod.Name}. {e.Message}");
+        }
+        finally { Importing = false; Status.Idle(); }
+    }
+
     public void Remove(InstalledMod mod)
     {
-        if (mod.Source == ModSource.Steam)
-        {
-            if (mod.WorkshopId is { } id) Shell.OpenInSteam(id);
-            Status.Say($"Unsubscribe from {mod.Name} in Steam and Steam will delete it.");
-            return;
-        }
+        if (mod.Source == ModSource.Steam) return;
         if (mod.Source != ModSource.Missing)
         {
             if (GameIsRunning())
@@ -1199,7 +1254,7 @@ public sealed partial class Library : Observable
             result = await WorkshopRepair.PrepareAsync(active, async id =>
             {
                 Status.Work("Repairing Workshop installs", $"Subscribing through Steam: {id}");
-                return await SteamDirectImport.SubscribeAsync(id);
+                return await SubscribeWorkshopAsync(id);
             }, () => Scan().Keys);
         }
         catch (Exception e) { Status.Warn("Workshop repair stopped; your active list was kept. " + e.Message); return; }
@@ -1335,7 +1390,7 @@ public sealed partial class Library : Observable
                 {
                     Status.Work("Importing mods", $"Subscribing through Steam: {entry.Name} ({i + 1} of {wanted.Count})");
                     var attempt = await ImportDestination.ExecuteAsync(route,
-                        () => SteamDirectImport.SubscribeAsync(id),
+                        () => SubscribeWorkshopAsync(id),
                         () => throw new InvalidOperationException("Subscription imports cannot fall back to a local download."));
                     var steamKey = ModFolder.SteamPrefix + id;
                     if (attempt.Success && Scan().ContainsKey(steamKey))
@@ -1760,7 +1815,7 @@ public sealed partial class Library : Observable
             if (tiles.TryGetValue(item.Id, out var tile)) tile.Refresh(item);
             else tile = new ModTile(item);
             tile.LoadFavourite(Settings.Favourites.Contains(item.Id));
-            tile.ShowGame(Settings.GameVersion);
+            tile.ShowGame(baseGameVersion);
             if (votes.TryGetValue(item.Id, out var count)) tile.ShowVotes(count, MyVote(item.Id));
             next[item.Id] = tile;
         }
@@ -1785,12 +1840,21 @@ public sealed partial class Library : Observable
         _ = CheckGameLogAsync();
     }
 
-    Dictionary<string, ModFolder> Scan() =>
-        ModFolder.Scan(Paths.Mods, null)
+    Dictionary<string, ModFolder> Scan()
+    {
+        var workshop = SteamLibrary.WorkshopFolders().SelectMany(folder => ModFolder.Scan("", folder)).ToList();
+        if (awaitingWorkshopRemoval.Count > 0)
+        {
+            awaitingWorkshopRemoval.IntersectWith(workshop.Select(m => m.WorkshopId ?? 0));
+            workshop.RemoveAll(m => m.WorkshopId is { } id && awaitingWorkshopRemoval.Contains(id));
+        }
+
+        return ModFolder.Scan(Paths.Mods, null)
             .Concat(visibility.ParkedFolders())
-            .Concat(SteamLibrary.WorkshopFolders().SelectMany(folder => ModFolder.Scan("", folder)))
+            .Concat(workshop)
             .DistinctBy(m => m.Key, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(m => m.Key, StringComparer.OrdinalIgnoreCase);
+    }
 
     void Reload()
     {
@@ -1836,6 +1900,7 @@ public sealed partial class Library : Observable
         ToggleAllLabel = usableOn == 0 ? "Turn all on" : allOn ? "Turn all off" : "Turn on all mods";
         MarkProfiles();
         UpdateIssues();
+        InstalledRenumbered?.Invoke();
     }
 
     public void ToggleAll()

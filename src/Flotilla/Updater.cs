@@ -150,7 +150,7 @@ public sealed class Updater(HttpClient http)
 
     public async Task<string> DownloadAsync(Update update, IProgress<double> progress, CancellationToken cancel = default)
     {
-        if (IndependentBuild) throw new InvalidOperationException("Official self-updates are disabled in the independent test edition.");
+        if (IndependentBuild) throw new InvalidOperationException("Automatic app updates are disabled.");
         var target = Pending;
         if (await IsDownloadedAsync(target, update, cancel)) return target;
 

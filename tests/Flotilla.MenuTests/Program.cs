@@ -16,7 +16,7 @@ var thread = new Thread(() =>
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         foreach (var part in new[] { "Sonar", "Icons", "Controls" })
             app.Resources.MergedDictionaries.Add(new ResourceDictionary
-            { Source = new Uri($"pack://application:,,,/Flotilla.ImportTest;component/Theme/{part}.xaml") });
+            { Source = new Uri($"pack://application:,,,/{typeof(InstalledView).Assembly.GetName().Name};component/Theme/{part}.xaml") });
         var parent = new MenuItem { Header = "Status", Style = (Style)app.FindResource(typeof(MenuItem)) };
         parent.Items.Add(new MenuItem { Header = "All" });
         parent.Measure(new Size(300, 80));
@@ -84,8 +84,166 @@ var thread = new Thread(() =>
         Check(positions[2].BorderThickness == new Thickness(2) && positions.Take(2).All(b => b.BorderThickness == new Thickness(0))
             && Equals(positions[2].BorderBrush, app.FindResource("Warn")), "gold selection ring moves to On and clears the previous border");
         Check(view.FindName("StatusHidden") is MenuItem { Header: "Hidden" }, "Hidden is selectable in the real status filter menu");
+        var pageAction = row.ContextMenu.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "Open mod page"));
+        row.ContextMenu.DataContext = mod;
+        Refresh();
+        Check(pageAction.Visibility == Visibility.Collapsed, "local mod with no Workshop ID has no mod page action");
+        var uncatalogued = new InstalledMod(new ModFolder("steam:3816952138", ModSource.Steam, @"C:\fixture\3816952138", null));
+        row.ContextMenu.DataContext = uncatalogued;
+        Refresh();
+        Check(uncatalogued.Tile is null && pageAction.Visibility == Visibility.Visible, "installed Workshop item exposes the mod page action before catalogue lookup");
+        var numberCell = row.Children.OfType<Border>().Single(cell => cell.Child is TextBox { Name: "Number" });
+        var positionBox = (TextBox)numberCell.Child;
+        var moveAction = numberCell.ContextMenu.Items.OfType<MenuItem>().Single();
+        mod.Ordinal = "87";
+        row.DataContext = mod;
+        Refresh();
+        Check(positionBox.Text == "87" && !positionBox.IsReadOnly, "the actual position cell displays an editable row number");
+        positionBox.SetCurrentValue(TextBox.TextProperty, "12");
+        positionBox.GetBindingExpression(TextBox.TextProperty)!.UpdateTarget();
+        Check(mod.Ordinal == "87" && positionBox.Text == "87", "abandoned input restores the saved ordinal");
+        Check(row.Children.OfType<Border>().Any(cell => cell.Name == "Grip" && cell.Cursor == System.Windows.Input.Cursors.SizeAll),
+            "the reorder grip remains a separate target from the editable number");
+        Check(row.ContextMenu.Items.OfType<MenuItem>().Any(item => Equals(item.Header, moveAction.Header)),
+            "the row menu offers the same position action");
         row.DataContext = new InstalledMod(ModFolder.Missing("Missing fixture")); Refresh();
         Check(!positions[0].IsEnabled && !positions[2].IsEnabled && positions[1].IsEnabled, "missing mods cannot claim successful hiding or loading");
+
+        ProfilePreviewRow[] savedRows =
+        [
+            new(1, "Workshop", "steam:123", true, "On", "1"),
+            new(2, "Missing", "steam:456", false, "—", "Unknown"),
+            new(3, "Local copy", "789", true, "Off", "2"),
+            new(4, "Hidden copy", "Parked", true, "Hidden", "3")
+        ];
+        var fullPreview = new ProfilePreviewWindow("Fixture profile", savedRows, () => { });
+        var previewPanel = (DockPanel)fullPreview.Content;
+        var fullList = previewPanel.Children.OfType<ListView>().Single();
+        Check(fullList.Items.Count == 4 && ((GridView)fullList.View).Columns.Any(column => Equals(column.Header, "Availability")),
+            "View Profile keeps saved positions and includes missing entries");
+        Check(previewPanel.Children.OfType<StackPanel>().SelectMany(panel => panel.Children.OfType<Button>())
+            .Any(button => Equals(button.Content, "Switch to this profile")), "preview keeps an explicit switch action");
+        fullList.SelectedIndex = 0;
+        fullList.Measure(new Size(1000, 420));
+        fullList.Arrange(new Rect(0, 0, 1000, 420));
+        fullList.UpdateLayout();
+        var selectedRow = (ListViewItem)fullList.ItemContainerGenerator.ContainerFromIndex(0)!;
+        selectedRow.ApplyTemplate();
+        var selectedSurface = (Border)selectedRow.Template.FindName("PreviewRowSurface", selectedRow);
+        Check(selectedSurface.Child is GridViewRowPresenter { Columns.Count: 6, Content: ProfilePreviewRow { Name: "Workshop" } },
+            "the actual styled row renders the profile grid columns and data");
+        Check(Equals(selectedRow.Foreground, app.FindResource("Text")) && Equals(selectedSurface.Background, app.FindResource("Ghost")),
+            "selected preview rows keep theme text and selection fill");
+        fullPreview.Close();
+        // Use an in-memory library without importing real profiles or reading Steam.
+        var library = (Flotilla.Library)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(Flotilla.Library));
+        void SetFixtureField(string property, object value) => typeof(Flotilla.Library)
+            .GetField($"<{property}>k__BackingField", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .SetValue(library, value);
+        var inventory = new System.Collections.ObjectModel.ObservableCollection<InstalledMod>(
+            Enumerable.Range(1, 222).Select(i => new InstalledMod(new ModFolder($"Fixture {i:000}", ModSource.Local, @"C:\fixture", null))));
+        var workshop = new InstalledMod(new ModFolder("steam:123", ModSource.Steam, @"C:\fixture\123", null)) { Enabled = true };
+        var hidden = new InstalledMod(new ModFolder("Parked", ModSource.Local, @"C:\fixture\Parked", null)) { IsHidden = true };
+        var download = new InstalledMod(new ModFolder("789", ModSource.Download, @"C:\fixture\789", null));
+        inventory.Insert(2, workshop);
+        inventory.Insert(15, hidden);
+        inventory.Insert(63, download);
+        inventory.Add(new InstalledMod(ModFolder.Missing("steam:456")));
+        var fixtureSettings = new Flotilla.Settings();
+        SetFixtureField(nameof(Flotilla.Library.Settings), fixtureSettings);
+        SetFixtureField(nameof(Flotilla.Library.Installed), inventory);
+        var filteredView = new InstalledView { DataContext = library };
+        filteredView.ApplyTemplate();
+        var filteredOrder = (ListBox)filteredView.FindName("Order");
+        filteredOrder.ItemsSource = inventory;
+        var profile = new ProfileItem(new Profile("Fixture profile", ["789", "steam:456", "parked", "123"]));
+        string[] VisibleKeys() => filteredOrder.Items.Cast<InstalledMod>().Select(entry => entry.Key).ToArray();
+        filteredView.SetProfileFilter(profile);
+        Check(VisibleKeys().SequenceEqual(["steam:123", "Parked", "789"]),
+            "profile filters to installed On, Hidden and Off mods in current load order, resolving Workshop aliases");
+        const System.Reflection.BindingFlags internals = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var dropIndex = typeof(InstalledView).GetMethod("FullListIndexAt", internals)!;
+        Check((int)dropIndex.Invoke(filteredView, [2])! == 63,
+            "a drop on the third profile-filtered row maps to its full Installed position");
+        Check((string)((Button)filteredView.FindName("ProfileFilterButton")).Content == "Profile: Fixture profile  ×",
+            "filter shows the saved profile and a clear action");
+        var filterLabel = (TextBlock)filteredView.FindName("FiltersLabel");
+        var filterButton = (Button)filteredView.FindName("FiltersButton");
+        var clearProfile = (MenuItem)filteredView.FindName("ClearProfileFilterMenu");
+        Check(filterLabel.Text == "Filters: Profile: Fixture profile" && clearProfile.Visibility == Visibility.Visible,
+            "the Filters control shows the active profile and offers to clear it");
+        var longName = new string('P', 120);
+        profile.Profile = profile.Profile with { Name = longName };
+        Check(filterLabel.Text.EndsWith(longName) && filterLabel.TextTrimming == TextTrimming.CharacterEllipsis
+            && (string)filterButton.ToolTip == filterLabel.Text, "renaming updates the label and preserves the full name in the tooltip");
+        profile.Profile = profile.Profile with { Name = "Fixture profile" };
+        filteredView.Filter("Fixture 001");
+        filteredView.Filter("Fixture 099");
+        Check(VisibleKeys().Length == 3, "typing coalesces Installed refreshes");
+        Check(filterLabel.Text == "Filters paused for search", "the filter summary shows that search pauses the profile filter");
+        var dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
+        var frame = new System.Windows.Threading.DispatcherFrame();
+        var settle = new System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.ApplicationIdle)
+            { Interval = TimeSpan.FromMilliseconds(240) };
+        settle.Tick += (_, _) => { settle.Stop(); frame.Continue = false; };
+        settle.Start();
+        System.Windows.Threading.Dispatcher.PushFrame(frame);
+        Check(VisibleKeys().SequenceEqual(["Fixture 099"]), "search temporarily overrides the profile filter");
+        filteredView.Filter("");
+        Check(VisibleKeys().SequenceEqual(["steam:123", "Parked", "789"]), "clearing search immediately restores the profile filter");
+        fixtureSettings.ModSourceFilter = InstalledSourceFilter.Local;
+        fixtureSettings.ModStatusFilter = InstalledStatusFilter.Hidden;
+        filteredView.SetProfileFilter(profile);
+        Check(VisibleKeys().SequenceEqual(["Parked"]), "profile filter intersects with status and source");
+        Check(filterLabel.Text == "Filters: Hidden · Local · Profile: Fixture profile", "profile, status and source appear together");
+        clearProfile.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Check(filterLabel.Text == "Filters: Hidden · Local" && clearProfile.Visibility == Visibility.Collapsed
+            && fixtureSettings.ModStatusFilter == InstalledStatusFilter.Hidden && fixtureSettings.ModSourceFilter == InstalledSourceFilter.Local,
+            "the menu clears just the profile filter");
+        filteredView.SetProfileFilter(new ProfileItem(new Profile("Missing profile", ["steam:456"])));
+        Check(filteredOrder.Items.Count == 0 && ((StackPanel)filteredView.FindName("NoMatch")).Visibility == Visibility.Visible,
+            "a profile with no matching installs produces a clear empty result");
+        Check(filterLabel.Text.EndsWith("Profile: Missing profile"), "applying another profile immediately replaces the summary");
+        filteredView.ClearProfileFilter(profile);
+        Check(clearProfile.Visibility == Visibility.Visible, "removing another profile preserves the active filter");
+        fixtureSettings.ModSourceFilter = InstalledSourceFilter.All;
+        fixtureSettings.ModStatusFilter = InstalledStatusFilter.All;
+        filteredView.SetProfileFilter(null);
+        Check(filteredOrder.Items.Count == 226, "clearing the profile filter restores the full Installed list");
+
+        (int rows, double elapsed) Measure(InstalledView installedView, ListBox list)
+        {
+            var timer = System.Diagnostics.Stopwatch.StartNew();
+            installedView.Measure(new Size(1250, 720));
+            installedView.Arrange(new Rect(0, 0, 1250, 720));
+            installedView.UpdateLayout();
+            timer.Stop();
+            return (Enumerable.Range(0, list.Items.Count).Count(i => list.ItemContainerGenerator.ContainerFromIndex(i) is not null),
+                timer.Elapsed.TotalMilliseconds);
+        }
+        var eagerView = new InstalledView { DataContext = library };
+        var eagerOrder = (ListBox)eagerView.FindName("Order");
+        eagerOrder.ItemsSource = inventory;
+        ScrollViewer.SetCanContentScroll(eagerOrder, false);
+        var eager = Measure(eagerView, eagerOrder);
+        var virtualized = Measure(filteredView, filteredOrder);
+        Check(eager.rows == 226 && virtualized.rows > 0 && virtualized.rows < 50,
+            "Installed only creates rows near the viewport with 226 mods");
+        Console.WriteLine($"Installed fixture: eager {eager.rows} rows / {eager.elapsed:N1} ms, virtualized {virtualized.rows} rows / {virtualized.elapsed:N1} ms");
+        var dragRow = (ListBoxItem)filteredOrder.ItemContainerGenerator.ContainerFromIndex(0)!;
+        typeof(InstalledView).GetMethod("Lift", internals)!.Invoke(filteredView, [inventory[0]]);
+        var liveDrag = typeof(InstalledView).GetField("drag", internals)!.GetValue(filteredView);
+        Check(liveDrag is not null, "dragging can lift a realized row when virtualization is enabled");
+        filteredOrder.ScrollIntoView(inventory[200]);
+        filteredView.UpdateLayout();
+        dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Background);
+        Check(filteredOrder.ItemContainerGenerator.ContainerFromIndex(200) is ListBoxItem,
+            "pixel scrolling realizes a row far down the Installed list");
+        Check(ReferenceEquals(filteredOrder.ItemContainerGenerator.ContainerFromIndex(0), dragRow),
+            "the lifted row stays available during a long virtualized scroll");
+        liveDrag!.GetType().GetProperty("Target")!.SetValue(liveDrag, 0);
+        typeof(InstalledView).GetMethod("Place", internals)!.Invoke(filteredView, [liveDrag]);
+        Check(ReferenceEquals(inventory[0], dragRow.DataContext), "settling without changing target preserves load order");
         app.Shutdown();
     }
     catch (Exception e) { failure = e; }
