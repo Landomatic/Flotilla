@@ -18,6 +18,31 @@ void Check(bool ok, string what)
 
 string Show(IEnumerable<(string Key, bool Enabled)> mods) => string.Join(" ", mods.Select(m => m.Enabled ? m.Key : $"({m.Key})"));
 
+Console.WriteLine("Legacy Flotilla upgrade notice");
+Check(Updater.ShouldShowLegacyNotice(["--updated", "--upgraded-from=1.3.3"], false, null),
+    "a bridge can pass through a legacy source version");
+Check(Updater.ShouldShowLegacyNotice(["--updated", "--upgraded-from=1.4"], false, null)
+    && Updater.ShouldShowLegacyNotice(["--updated", "--upgraded-from=1.4.0"], false, null),
+    "1.4 and 1.4.0 are both at the inclusive cutoff");
+Check(!Updater.ShouldShowLegacyNotice(["--updated", "--upgraded-from=1.4.1"], false, null)
+    && !Updater.ShouldShowLegacyNotice(["--updated", "--upgraded-from=1.99.6"], false, null)
+    && !Updater.ShouldShowLegacyNotice(["--updated", "--upgraded-from=0.0"], false, null),
+    "later or unknown source versions do not show the legacy notice");
+Check(!Updater.ShouldShowLegacyNotice(["--updated", "--upgraded-from=1.4"], true, null)
+    && !Updater.ShouldShowLegacyNotice(["--upgraded-from=1.4"], false, null),
+    "preserves the one-time notice and requires the updater launch flag");
+Check(!Updater.ShouldShowLegacyNotice(["--updated"], false, Path.Combine(temp, "Flotilla.exe")),
+    "a missing previous executable does not interrupt startup");
+var previousFlotilla = Path.Combine(temp, "Flotilla.exe");
+File.Copy(typeof(Updater).Assembly.Location, previousFlotilla + ".old");
+Check(Updater.ShouldShowLegacyNotice(["--updated"], false, previousFlotilla),
+    "the updater reads the version from an adjacent .old file");
+Check(!Updater.ShouldShowLegacyNotice(["--updated", "--upgraded-from=1.99.6"], false, previousFlotilla),
+    "a forwarded source version takes precedence over the intermediate file");
+var preservedSubscription = System.Text.Json.JsonSerializer.Deserialize<Settings>("""{"InstallAsSubscriptions":false}""");
+Check(preservedSubscription is { InstallAsSubscriptions: false, LegacyUpgradeNoticeSeen: false },
+    "saved Off and the new notice state deserialize independently");
+
 Console.WriteLine("Base UBOAT version");
 var steamLibrary = Path.Combine(temp, "secondary Steam library");
 var steamapps = Path.Combine(steamLibrary, "steamapps");

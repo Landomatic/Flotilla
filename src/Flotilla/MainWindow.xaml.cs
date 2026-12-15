@@ -231,6 +231,12 @@ public partial class MainWindow : Window
             if (args.FirstOrDefault(a => a.StartsWith("--tab=")) is { } tab) TabFor(tab[6..]).IsChecked = true;
             if (args.Contains(Updater.Updated))
                 library.Status.Say(string.Format(AppLanguage.Text("Updated to Flotilla {0}."), Updater.Current));
+            if (Updater.ShouldShowLegacyNotice(args, settings.LegacyUpgradeNoticeSeen, Environment.ProcessPath))
+            {
+                new Views.LegacyUpgradeNoticeWindow { Owner = this }.ShowDialog();
+                settings.LegacyUpgradeNoticeSeen = true;
+                settings.Save();
+            }
             if (!settings.TutorialSeen) ShowTour(0);
             _ = WatchForUpdatesAsync();
             _ = ShowDownloadsAsync();

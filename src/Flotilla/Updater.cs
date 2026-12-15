@@ -37,6 +37,38 @@ public sealed class Updater(HttpClient http)
     const string Releases = "https://api.github.com/repos/Landomatic/Flotilla/releases?per_page=100";
     const string AssetName = "Flotilla.exe";
     public const string Updated = "--updated";
+    const string UpgradedFrom = "--upgraded-from=";
+    static readonly Version LegacyNoticeCutoff = new(1, 4, 0, 0);
+
+    internal static bool ShouldShowLegacyNotice(string[] args, bool alreadySeen, string? executable)
+    {
+        if (alreadySeen || !args.Contains(Updated)) return false;
+
+        // A bridge can forward the original version if it replaced that executable first.
+        foreach (var arg in args)
+        {
+            if (arg.StartsWith(UpgradedFrom, StringComparison.Ordinal)
+                && Version.TryParse(arg[UpgradedFrom.Length..], out var origin))
+                return IsLegacyVersion(origin);
+        }
+
+        if (executable is null) return false;
+        try
+        {
+            var file = FileVersionInfo.GetVersionInfo(executable + ".old");
+            return IsLegacyVersion(new Version(file.FileMajorPart, file.FileMinorPart, file.FileBuildPart, file.FilePrivatePart));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    static bool IsLegacyVersion(Version version)
+    {
+        var normalized = new Version(version.Major, version.Minor, Math.Max(0, version.Build), Math.Max(0, version.Revision));
+        return normalized > new Version(0, 0, 0, 0) && normalized <= LegacyNoticeCutoff;
+    }
 
     static readonly Regex Number = new(@"(\d+)\.(\d+)(?:\.(\d+)(?:\.(\d+))?)?([a-z])?", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     static readonly Regex PopupBlock = new(@"(?m)^<!-- flotilla-popup[ \t]*\r?\n([\s\S]*?)\r?\n-->\z", RegexOptions.Compiled);

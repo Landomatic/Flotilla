@@ -90,6 +90,9 @@ public partial class SettingsView : UserControl
 
     void OnTour(object sender, RoutedEventArgs e) => TourRequested?.Invoke();
 
+    void OnLegacyUpgradeNotice(object sender, RoutedEventArgs e) =>
+        new LegacyUpgradeNoticeWindow { Owner = Window.GetWindow(this) }.ShowDialog();
+
     void OnChangeFolder(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFolderDialog { Title = AppLanguage.Text("Choose UBOAT's data folder"), InitialDirectory = Paths.Game };

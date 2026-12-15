@@ -1,4 +1,4 @@
-﻿FLOTILLA 1.99.6 — QUICK START
+﻿FLOTILLA 1.99.7 — QUICK START
 
 English · Français · Italiano · Deutsch · Español · Polski · Русский
 한국어 · 简体中文 · Türkçe · Čeština · Português · 日本語 · Українська
