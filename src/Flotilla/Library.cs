@@ -1920,7 +1920,7 @@ public sealed partial class Library : Observable
         var on = Installed.Where(m => m.Enabled && m.Source != ModSource.Missing).ToList();
         if (on.Count < 2)
         {
-            Status.Say("Switch on at least two mods first. With one mod on, there's no order to choose.");
+            Status.Say(AppLanguage.Text("Turn on at least two mods to find a load order."));
             return null;
         }
 
@@ -1929,7 +1929,8 @@ public sealed partial class Library : Observable
         {
             foreach (var mod in on)
             {
-                Status.Work("Finding the best load order", $"Checking mods, {mods.Count + 1} of {on.Count}", (double)mods.Count / on.Count);
+                Status.Work(AppLanguage.Text("Finding the best load order"),
+                    string.Format(AppLanguage.Text("Checking mods, {0} of {1}"), mods.Count + 1, on.Count), (double)mods.Count / on.Count);
                 IReadOnlyList<ulong> needs = mod.WorkshopId is { } id ? await RequirementsOfAsync(id) : [];
                 var (sheets, text) = await Task.Run(() =>
                 {
@@ -1951,14 +1952,14 @@ public sealed partial class Library : Observable
             Status.Idle();
         }
 
-        var (order, reasons) = await Task.Run(() => LoadOrder.Best(mods));
+        var (order, reasons) = await Task.Run(() => LoadOrder.Best(mods, AppLanguage.Text));
         var slots = on.Select(m => Installed.IndexOf(m)).ToList();
         var ordered = order.Select(key => on.First(m => m.Key == key)).ToList();
         var rows = ordered.Select((mod, i) =>
         {
             var was = Installed.IndexOf(mod) + 1;
             var now = slots[i] + 1;
-            var move = now < was ? $"Up from {was}" : now > was ? $"Down from {was}" : null;
+            var move = now == was ? null : string.Format(AppLanguage.Text(now < was ? "Up from {0}" : "Down from {0}"), was);
             return new OrderRow(now.ToString(), mod.Name, move is null ? null : reasons.GetValueOrDefault(mod.Key), move);
         }).ToList();
         return new OrderPlan(ordered, rows, rows.Count(r => r.Move is not null));
@@ -1968,7 +1969,7 @@ public sealed partial class Library : Observable
     {
         if (GameIsRunning())
         {
-            Status.Warn("Close UBOAT first. The load order can't be changed while the game or its launcher is open.");
+            Status.Warn(AppLanguage.Text("Close UBOAT and its launcher before changing the load order."));
             return;
         }
 
@@ -1980,7 +1981,8 @@ public sealed partial class Library : Observable
         Installed.Clear();
         foreach (var mod in all) Installed.Add(mod);
         if (Save("Used the best load order"))
-            Status.Say(plan.Moves == 1 ? "Moved 1 mod into the best order. Your old order is in History." : $"Moved {plan.Moves} mods into the best order. Your old order is in History.");
+            Status.Say(plan.Moves == 1 ? AppLanguage.Text("Moved 1 mod. Your previous order is in History.")
+                : string.Format(AppLanguage.Text("Moved {0} mods. Your previous order is in History."), plan.Moves));
     }
 
     public void SettingsChanged()

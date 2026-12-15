@@ -422,7 +422,7 @@
                                                         VerticalAlignment="Center" Content="Restore" Click="OnRestore"/>
                                                 <StackPanel Margin="0,0,14,0">
                                                     <TextBlock FontSize="14" FontWeight="SemiBold">
-                                                        <Run Text="{Binding When, Mode=OneWay}"/><Run Text="  ·  " Foreground="{StaticResource Faint}"/><Run Text="{Binding Reason, Mode=OneWay}" FontWeight="Normal" Foreground="{StaticResource Soft}"/>
+                                                        <Run Text="{Binding When, Mode=OneWay}"/><Run Text="  ·  " Foreground="{StaticResource Faint}"/><Run Text="{ui:Translate Reason, IsPath=True}" FontWeight="Normal" Foreground="{StaticResource Soft}"/>
                                                     </TextBlock>
                                                     <TextBlock Margin="0,3,0,0" FontSize="12.5" TextWrapping="Wrap" Foreground="{StaticResource Muted}">
                                                         <Run Text="{Binding Count, Mode=OneWay}"/><Run Text=". "/><Run Text="{Binding Change, Mode=OneWay}"/>
@@ -452,15 +452,15 @@
                     </Border.Effect>
                     <DockPanel>
                         <StackPanel DockPanel.Dock="Top">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="{Binding Source='Best load order', Converter={StaticResource Upper}}" FontFamily="{StaticResource Display}" FontStretch="{StaticResource DisplayStretch}" FontWeight="SemiBold" FontSize="24"/>
+                            <WrapPanel>
+                                <TextBlock Text="{ui:Translate 'Best load order'}" FontFamily="{StaticResource Display}" FontStretch="{StaticResource DisplayStretch}" FontWeight="SemiBold" FontSize="24"/>
                                 <ContentControl Style="{StaticResource BetaChip}"/>
-                            </StackPanel>
+                            </WrapPanel>
                             <TextBlock x:Name="OrderSummary" Margin="0,6,0,14" FontSize="13.5" LineHeight="20" TextWrapping="Wrap" Foreground="{StaticResource Soft}"/>
                         </StackPanel>
                         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
-                            <Button Style="{StaticResource GhostButton}" Content="Keep my order" Margin="0,0,10,0" Click="OnCloseLayers"/>
-                            <Button Style="{StaticResource Primary}" Content="Use this order" MinWidth="120" Click="OnUseOrder"/>
+                            <Button Style="{StaticResource GhostButton}" Content="{ui:Translate 'Keep my order'}" Margin="0,0,10,0" Click="OnCloseLayers"/>
+                            <Button Style="{StaticResource Primary}" Content="{ui:Translate 'Use this order'}" MinWidth="120" Click="OnUseOrder"/>
                         </StackPanel>
                         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                             <ItemsControl x:Name="OrderRows" Focusable="False">

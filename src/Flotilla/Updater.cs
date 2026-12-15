@@ -20,14 +20,14 @@ public sealed class Updater(HttpClient http)
     const string AssetName = "Flotilla.exe";
     public const string Updated = "--updated";
 
-    static readonly Regex Number = new(@"(\d+)\.(\d+)(?:\.(\d+))?([a-z])?", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    static readonly Regex Number = new(@"(\d+)\.(\d+)(?:\.(\d+)(?:\.(\d+))?)?([a-z])?", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     public static string Current
     {
         get
         {
             var version = Assembly.GetExecutingAssembly().GetName().Version ?? new Version(0, 0, 0);
-            return $"{version.Major}.{version.Minor}.{Math.Max(0, version.Build)}";
+            return version.ToString(version.Revision > 0 ? 4 : 3);
         }
     }
 
@@ -145,11 +145,11 @@ public sealed class Updater(HttpClient http)
 
     static int[] Parts(string version)
     {
-        if (Number.Match(version) is not { Success: true } match) return [0, 0, 0, 0];
+        if (Number.Match(version) is not { Success: true } match) return [0, 0, 0, 0, 0];
 
         int Part(int group) => match.Groups[group].Success ? int.Parse(match.Groups[group].Value) : 0;
-        var letter = match.Groups[4].Success ? char.ToLowerInvariant(match.Groups[4].Value[0]) - 'a' + 1 : 0;
-        return [Part(1), Part(2), Part(3), letter];
+        var letter = match.Groups[5].Success ? char.ToLowerInvariant(match.Groups[5].Value[0]) - 'a' + 1 : 0;
+        return [Part(1), Part(2), Part(3), Part(4), letter];
     }
 
     public static string Pending => Environment.ProcessPath! + ".new";

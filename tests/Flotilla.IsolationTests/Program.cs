@@ -86,6 +86,13 @@ Check(File.ReadAllText(active) == "steam:777\nLocalActiveMod" && File.Exists(Pat
 using var releaseHttp = new HttpClient(new ReleaseHandler());
 var update = await new Updater(releaseHttp).CheckAsync();
 Check(update is { Version: "2.0.0", Size: 100 }, "stable update check selects the verified executable from Landomatic's GitHub feed");
+var running = Version.Parse(Updater.Current);
+var revision = $"{running.Major}.{running.Minor}.{running.Build}.{Math.Max(0, running.Revision) + 1}";
+using var revisionHttp = new HttpClient(new ReleaseHandler($"v{revision}"));
+var revisionUpdate = await new Updater(revisionHttp).CheckAsync();
+Check(revisionUpdate?.Version == revision, "the update check offers a newer fourth-component revision");
+using var sameVersionHttp = new HttpClient(new ReleaseHandler($"v{Updater.Current}"));
+Check(await new Updater(sameVersionHttp).CheckAsync() is null, "the update check does not offer the running version");
 var handler = new NoNetworkHandler();
 using var http = new HttpClient(handler);
 var sailors = new Sailors(http);
@@ -118,7 +125,7 @@ sealed class NoNetworkHandler : HttpMessageHandler
 }
 
 
-sealed class ReleaseHandler : HttpMessageHandler
+sealed class ReleaseHandler(string tag = "v2.0.0") : HttpMessageHandler
 {
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
@@ -126,12 +133,12 @@ sealed class ReleaseHandler : HttpMessageHandler
             throw new InvalidOperationException("Update check left the maintained release feed.");
         var payload = JsonSerializer.Serialize(new
         {
-            tag_name = "v2.0.0", prerelease = false, draft = false,
-            html_url = "https://github.com/Landomatic/Flotilla/releases/tag/v2.0.0",
+            tag_name = tag, prerelease = false, draft = false,
+            html_url = $"https://github.com/Landomatic/Flotilla/releases/tag/{tag}",
             assets = new[] { new
             {
                 name = "Flotilla.exe", size = 100, digest = "sha256:" + new string('a', 64),
-                browser_download_url = "https://github.com/Landomatic/Flotilla/releases/download/v2.0.0/Flotilla.exe"
+                browser_download_url = $"https://github.com/Landomatic/Flotilla/releases/download/{tag}/Flotilla.exe"
             } }
         });
         return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(payload) });

@@ -229,7 +229,8 @@ public partial class MainWindow : Window
         {
             var args = Environment.GetCommandLineArgs();
             if (args.FirstOrDefault(a => a.StartsWith("--tab=")) is { } tab) TabFor(tab[6..]).IsChecked = true;
-            if (args.Contains(Updater.Updated)) library.Status.Say($"Updated to {Updater.Current}.");
+            if (args.Contains(Updater.Updated))
+                library.Status.Say(string.Format(AppLanguage.Text("Updated to Flotilla {0}."), Updater.Current));
             if (!settings.TutorialSeen) ShowTour(0);
             _ = WatchForUpdatesAsync();
             _ = ShowDownloadsAsync();
@@ -682,13 +683,15 @@ public partial class MainWindow : Window
         if (await library.BestOrderAsync() is not { } found) return;
         if (found.Moves == 0)
         {
-            library.Status.Say("Your load order already looks right. Nothing needs to move.");
+            library.Status.Say(AppLanguage.Text("Your load order already looks right. Nothing needs to move."));
             return;
         }
 
         plan = found;
-        OrderSummary.Text = (found.Moves == 1 ? "1 mod moves." : $"{found.Moves} mods move.")
-            + " Only mods that are switched on are sorted. Nothing changes until you press Use this order, and your current order stays in History.";
+        OrderSummary.Text = (found.Moves == 1 ? AppLanguage.Text("1 mod moves.")
+            : string.Format(AppLanguage.Text("{0} mods move."), found.Moves)) + " "
+            + string.Format(AppLanguage.Text("Only enabled mods are sorted. Select “{0}” to apply the changes. Your previous order is kept in History."),
+                AppLanguage.Text("Use this order"));
         OrderRows.ItemsSource = found.Rows;
         Reveal(OrderLayer, true);
     }
@@ -984,14 +987,14 @@ public partial class MainWindow : Window
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException)
         {
-            if (manual) library.Status.Warn($"Couldn't check for updates: {e.Message}");
+            if (manual) library.Status.Warn(string.Format(AppLanguage.Text("Couldn't check for updates: {0}"), e.Message));
             return;
         }
 
         if (found is null)
         {
             Updater.CleanUpDownload();
-            if (manual) library.Status.Say($"You have the latest Flotilla, {Updater.Current}.");
+            if (manual) library.Status.Say(string.Format(AppLanguage.Text("You have the latest Flotilla, {0}."), Updater.Current));
             return;
         }
         if (!manual && found.Version == handled) return;
@@ -1003,12 +1006,12 @@ public partial class MainWindow : Window
             {
                 await updater.DownloadAsync(found, new Progress<double>(p =>
                 {
-                    if (manual) library.Status.Work("Updating Flotilla", $"Downloading {found.Version}, {p * 100:0}%", p);
+                    if (manual) ReportUpdateProgress(found.Version, p);
                 }));
             }
             catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException or UnauthorizedAccessException)
             {
-                if (manual) library.Status.Warn($"Couldn't download Flotilla {found.Version}: {e.Message}");
+                if (manual) library.Status.Warn(string.Format(AppLanguage.Text("Couldn't download Flotilla {0}: {1}"), found.Version, e.Message));
             }
             finally
             {
@@ -1018,8 +1021,24 @@ public partial class MainWindow : Window
         }
 
         update = found;
-        if (manual && Library.GameIsRunning()) library.Status.Say($"Flotilla {found.Version} is ready. It offers the update once UBOAT closes.");
+        if (manual && Library.GameIsRunning())
+            library.Status.Say(string.Format(AppLanguage.Text("Flotilla {0} is ready. The update will be offered after you close UBOAT."), found.Version));
         OfferUpdate();
+    }
+
+    void ReportUpdateProgress(string version, double progress) =>
+        library.Status.Work(AppLanguage.Text("Updating Flotilla"),
+            string.Format(AppLanguage.Text("Downloading {0}, {1:0}%"), version, progress * 100), progress);
+
+    internal static (string Title, string Body) UpdatePrompt(Update offer, string current, bool canReplace)
+    {
+        var notes = offer.Notes.Length > 420 ? offer.Notes[..420].TrimEnd() + "…" : offer.Notes;
+        var body = string.Format(AppLanguage.Text("You have version {0}."), current) + " "
+            + AppLanguage.Text(canReplace
+                ? "Flotilla will reopen where you left it after the update."
+                : "This copy needs a manual update. Open the download page to get it.");
+        if (notes.Length > 0) body += $"\n\n{AppLanguage.Text("What's new")}\n{notes}";
+        return (string.Format(AppLanguage.Text("Flotilla {0} is available"), offer.Version), body);
     }
 
     async void OfferUpdate()
@@ -1028,14 +1047,12 @@ public partial class MainWindow : Window
         update = null;
         handled = offer.Version;
 
-        var notes = offer.Notes.Length > 420 ? offer.Notes[..420].TrimEnd() + "…" : offer.Notes;
-        var text = $"You have {Updater.Current}. {(Updater.CanReplaceItself ? "Updating takes a moment, and Flotilla reopens where you left it." : "This copy can't update itself, so the download page opens.")}";
-        if (notes.Length > 0) text += $"\n\nWhat's new:\n{notes}";
-
-        var answer = await Ask($"Flotilla {offer.Version} is out", text, "Update now", cancel: "Not now");
+        var canReplace = Updater.CanReplaceItself;
+        var (title, body) = UpdatePrompt(offer, Updater.Current, canReplace);
+        var answer = await Ask(title, body, canReplace ? "Update now" : "Open download page", cancel: "Not now");
         if (answer is null) return;
 
-        if (!Updater.CanReplaceItself)
+        if (!canReplace)
         {
             Shell.Open(offer.Page);
             return;
@@ -1045,12 +1062,12 @@ public partial class MainWindow : Window
         {
             if (library.Busy)
             {
-                library.Status.Say("Flotilla updates as soon as your mods finish installing.");
+                library.Status.Say(AppLanguage.Text("Flotilla will update after your mods finish installing."));
                 while (library.Busy) await Task.Delay(500);
             }
 
             var downloaded = await updater.DownloadAsync(offer, new Progress<double>(p =>
-                library.Status.Work("Updating Flotilla", $"Downloading {offer.Version}, {p * 100:0}%", p)));
+                ReportUpdateProgress(offer.Version, p)));
             SavePlacement();
             closeConfirmed = true;
             handingOver = true;
@@ -1060,7 +1077,7 @@ public partial class MainWindow : Window
         {
             closeConfirmed = handingOver = false;
             library.Status.Idle();
-            library.Status.Warn($"Couldn't update Flotilla: {e.Message} You can download it from the releases page instead.");
+            library.Status.Warn(string.Format(AppLanguage.Text("Couldn't update Flotilla: {0} You can download it from the releases page."), e.Message));
             Shell.Open(offer.Page);
         }
     }

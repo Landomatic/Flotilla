@@ -295,7 +295,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="ContentControl">
                     <Border Padding="6,1,6,2" CornerRadius="8" Background="{StaticResource TagBack}" BorderBrush="{StaticResource AccentRing}" BorderThickness="1">
-                        <TextBlock Text="BETA" FontSize="10" FontWeight="Bold" Foreground="{StaticResource AccentText}"/>
+                        <TextBlock Text="{ui:Translate 'BETA'}" FontSize="10" FontWeight="Bold" Foreground="{StaticResource AccentText}"/>
                     </Border>
                 </ControlTemplate>
             </Setter.Value>

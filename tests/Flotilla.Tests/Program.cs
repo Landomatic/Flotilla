@@ -319,6 +319,10 @@ Check(Updater.IsNewer("0.1.3", "0.1.2") && Updater.IsNewer("0.2", "0.1.9") && Up
 Check(Updater.IsNewer("0.1.1b", "0.1.1") && Updater.IsNewer("0.1.2", "0.1.1b") && !Updater.IsNewer("0.1.1b", "0.1.2"), "a lettered hotfix sits between versions");
 Check(!Updater.IsNewer("0.1.2", "0.1.2") && !Updater.IsNewer("0.1.1", "0.1.2") && !Updater.IsNewer("0.1.10", "0.1.10"), "the same or an older version isn't newer");
 Check(Updater.IsNewer("0.1.10", "0.1.9"), "versions compare as numbers, not text");
+Check(Updater.VersionIn("Flotilla v1.99.4.1") == "1.99.4.1"
+    && Updater.IsNewer("1.99.4.1", "1.99.4")
+    && !Updater.IsNewer("1.99.4", "1.99.4.1")
+    && Updater.IsNewer("1.99.5", "1.99.4.1"), "a four-part test build compares correctly against stable versions");
 {
     var old = Path.Combine(temp, "Flotilla.exe.old");
     File.WriteAllText(old, "old exe");

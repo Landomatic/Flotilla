@@ -49,6 +49,33 @@ var thread = new Thread(() =>
         }
         AppLanguage.Current.Select("unknown-test-language");
         Check(AppLanguage.Current.Code == "en" && (string)statusOption.Header == "Hidden", "unknown locale safely falls back to English");
+        var updatePrompt = typeof(Flotilla.MainWindow).GetMethod("UpdatePrompt",
+            System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!;
+        const string releaseNotes = "Release notes from GitHub.";
+        var updateFixture = new Flotilla.Update("1.99.4.1", releaseNotes, "", "", 0, null);
+        foreach (var language in AppLanguage.Languages.Where(language => language.Code != "en"))
+        {
+            AppLanguage.Current.Select(language.Code);
+            var direct = ((string Title, string Body))updatePrompt.Invoke(null, [updateFixture, "1.99.4", true])!;
+            var manual = ((string Title, string Body))updatePrompt.Invoke(null, [updateFixture, "1.99.4", false])!;
+            Check(direct.Title.Contains("1.99.4.1") && direct.Title != "Flotilla 1.99.4.1 is available"
+                && direct.Body.Contains("1.99.4") && direct.Body.EndsWith(releaseNotes)
+                && manual.Body.Contains(AppLanguage.Text("This copy needs a manual update. Open the download page to get it."))
+                && direct.Body != manual.Body && AppLanguage.Text("Update now") != "Update now"
+                && AppLanguage.Text("Not now") != "Not now",
+                $"{language.Code} translates both updater prompts and preserves versions and release notes");
+        }
+        AppLanguage.Current.Select("en");
+        AppLanguage.Current.Select("de");
+        var orderFiles = new HashSet<string>();
+        var localizedOrder = LoadOrder.Best(
+            [new("patch", "Sea Spray Plus", "", 2, [1], orderFiles, false),
+             new("base", "Hull Pitch", "", 1, [], orderFiles, false)], AppLanguage.Text);
+        Check(localizedOrder.Order.SequenceEqual(["base", "patch"])
+            && localizedOrder.Reasons["base"] == "Wird von Sea Spray Plus benötigt"
+            && AppLanguage.Text("Use this order") == "Diese Reihenfolge verwenden",
+            "Best Load Order localizes its explanations and action while preserving mod names and order");
+        AppLanguage.Current.Select("en");
 
         var settingsView = new SettingsView();
         Check(settingsView.FindName("WorkshopFolderButton") is Button { IsEnabled: true }, "Folders exposes a usable Workshop shortcut");
