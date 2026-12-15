@@ -8,7 +8,25 @@ using System.Text.RegularExpressions;
 
 namespace Flotilla;
 
-public sealed record Update(string Version, string Notes, string Page, string Download, long Size, string? Sha256);
+public sealed record Update(string Version, string Notes, string Page, string Download, long Size, string? Sha256)
+{
+    internal const int PopupNotesLimit = 420;
+    internal IReadOnlyDictionary<string, string>? PopupSummaries { get; init; }
+
+    internal (string Text, bool EnglishFallback) PopupNotes(string language)
+    {
+        if (PopupSummaries is { } summaries)
+        {
+            if (summaries.TryGetValue(language, out var localized)) return (localized, false);
+            if (summaries.TryGetValue("en", out var english)) return (english, true);
+        }
+
+        if (Notes.Length <= PopupNotesLimit) return (Notes, false);
+        var end = PopupNotesLimit - 1;
+        if (char.IsHighSurrogate(Notes[end - 1])) end--;
+        return (Notes[..end].TrimEnd() + "…", false);
+    }
+}
 
 public sealed class Updater(HttpClient http)
 {
@@ -21,6 +39,7 @@ public sealed class Updater(HttpClient http)
     public const string Updated = "--updated";
 
     static readonly Regex Number = new(@"(\d+)\.(\d+)(?:\.(\d+)(?:\.(\d+))?)?([a-z])?", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    static readonly Regex PopupBlock = new(@"(?m)^<!-- flotilla-popup[ \t]*\r?\n([\s\S]*?)\r?\n-->\z", RegexOptions.Compiled);
 
     public static string Current
     {
@@ -118,15 +137,40 @@ public sealed class Updater(HttpClient http)
             if (!asset.Text("name").Equals(AssetName, StringComparison.OrdinalIgnoreCase)) continue;
 
             var digest = asset.Text("digest");
+            var notes = root.Text("body").Trim();
+            var popup = PopupBlock.Match(notes);
             return new Update(
                 version,
-                root.Text("body").Trim(),
+                popup.Success ? notes[..popup.Index].TrimEnd() : notes,
                 root.Text("html_url"),
                 asset.Text("browser_download_url"),
                 asset.Number("size"),
-                digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) ? digest[7..] : null);
+                digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) ? digest[7..] : null)
+            {
+                PopupSummaries = popup.Success ? ReadPopupSummaries(popup.Groups[1].Value) : null
+            };
         }
         return null;
+    }
+
+    static IReadOnlyDictionary<string, string>? ReadPopupSummaries(string value)
+    {
+        try
+        {
+            using var json = JsonDocument.Parse(value);
+            if (json.RootElement.ValueKind != JsonValueKind.Object) return null;
+            var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var entry in json.RootElement.EnumerateObject())
+            {
+                if (entry.Value.ValueKind == JsonValueKind.String && entry.Value.GetString()?.Trim() is { Length: > 0 and <= Update.PopupNotesLimit } summary)
+                    result.TryAdd(entry.Name, summary);
+            }
+            return result;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     public static string? VersionIn(string text) => Number.Match(text) is { Success: true } match ? match.Value.ToLowerInvariant() : null;

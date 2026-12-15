@@ -1032,12 +1032,12 @@ public partial class MainWindow : Window
 
     internal static (string Title, string Body) UpdatePrompt(Update offer, string current, bool canReplace)
     {
-        var notes = offer.Notes.Length > 420 ? offer.Notes[..420].TrimEnd() + "…" : offer.Notes;
+        var (notes, englishFallback) = offer.PopupNotes(AppLanguage.Current.Code);
         var body = string.Format(AppLanguage.Text("You have version {0}."), current) + " "
             + AppLanguage.Text(canReplace
                 ? "Flotilla will reopen where you left it after the update."
                 : "This copy needs a manual update. Open the download page to get it.");
-        if (notes.Length > 0) body += $"\n\n{AppLanguage.Text("What's new")}\n{notes}";
+        if (notes.Length > 0) body += $"\n\n{AppLanguage.Text(englishFallback ? "What's new (English)" : "What's new")}\n{notes}";
         return (string.Format(AppLanguage.Text("Flotilla {0} is available"), offer.Version), body);
     }
 

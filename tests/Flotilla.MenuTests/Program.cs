@@ -65,6 +65,17 @@ var thread = new Thread(() =>
                 && AppLanguage.Text("Not now") != "Not now",
                 $"{language.Code} translates both updater prompts and preserves versions and release notes");
         }
+        AppLanguage.Current.Select("de");
+        var popupSummaryFixture = Flotilla.Updater.Parse("""
+            {"tag_name":"v1.99.6","body":"Full notes from GitHub.\n<!-- flotilla-popup\n{\"en\":\"Short summary.\",\"de\":\"Kurze Zusammenfassung.\"}\n-->","assets":[{"name":"Flotilla.exe","size":100}]}
+            """)!;
+        var germanSummary = ((string Title, string Body))updatePrompt.Invoke(null, [popupSummaryFixture, "1.99.5.1", true])!;
+        AppLanguage.Current.Select("fr");
+        var englishSummary = ((string Title, string Body))updatePrompt.Invoke(null, [popupSummaryFixture, "1.99.5.1", true])!;
+        Check(germanSummary.Body.Contains("Neuigkeiten\nKurze Zusammenfassung.")
+            && englishSummary.Body.Contains("Nouveautés (en anglais)\nShort summary.")
+            && !germanSummary.Body.Contains("Full notes from GitHub."),
+            "the updater popup shows the selected summary or explicitly labels the English fallback");
         AppLanguage.Current.Select("en");
         AppLanguage.Current.Select("de");
         var orderFiles = new HashSet<string>();

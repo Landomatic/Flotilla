@@ -463,6 +463,7 @@ Published|Publié|Pubblicato|Veröffentlicht|Publicado|Opublikowano|Опубли
 Subscribers|Abonnés|Iscritti|Abonnenten|Suscriptores|Subskrybenci|Подписчики|구독자|订阅者|Aboneler|Odběratelé|Subscritores|登録者|Підписники
 Workshop ID|ID du Workshop|ID del Workshop|Workshop-ID|ID de Workshop|Identyfikator Warsztatu|ID Мастерской|창작마당 ID|创意工坊 ID|Atölye kimliği|ID dílny|ID da Oficina|ワークショップ ID|ID Майстерні
 What's new|Nouveautés|Novità|Neuigkeiten|Novedades|Nowości|Что нового|새 소식|更新内容|Yenilikler|Novinky|Novidades|新着情報|Що нового
+What's new (English)|Nouveautés (en anglais)|Novità (in inglese)|Neuigkeiten (auf Englisch)|Novedades (en inglés)|Nowości (po angielsku)|Что нового (на английском)|새 소식 (영어)|更新内容（英语）|Yenilikler (İngilizce)|Novinky (anglicky)|Novidades (em inglês)|新着情報（英語）|Що нового (англійською)
 Waiting to install|En attente d’installation|In attesa di installazione|Wartet auf Installation|Esperando la instalación|Oczekuje na instalację|Ожидает установки|설치 대기 중|等待安装|Kurulum bekleniyor|Čeká na instalaci|A aguardar instalação|インストール待ち|Очікує на встановлення
 Installing|Installation en cours|Installazione in corso|Wird installiert|Instalando|Instalowanie|Установка|설치 중|正在安装|Kuruluyor|Instaluje se|A instalar|インストール中|Встановлення
 Reinstall|Réinstaller|Reinstalla|Neu installieren|Reinstalar|Zainstaluj ponownie|Переустановить|다시 설치|重新安装|Yeniden kur|Přeinstalovat|Reinstalar|再インストール|Перевстановити

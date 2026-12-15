@@ -32,6 +32,19 @@ Run each console test project in `tests` with `dotnet run --project <project-pat
 
 The [0.1.11 author changelog](Flotilla-0.1.11-Author-Changelog.txt) and [test notes](Flotilla-ImportTest-0.1.11-Test-Notes.txt) document the earlier review build.
 
+## Writing release notes for the update popup
+
+Write the full GitHub release notes as usual. At the very end of the release body, add a hidden comment with a short plain-text summary for each language you want to include. Use Flotilla's language codes, include an `en` summary, and keep each summary at 420 characters or fewer. Put the comment after the first 420 characters, including line breaks, for compatibility with older Flotilla builds that show a raw excerpt.
+
+```text
+<!-- flotilla-popup
+{
+  "en": "Flotilla now shows a short summary in the update popup.",
+  "de": "Flotilla zeigt jetzt eine kurze Zusammenfassung im Updatefenster."
+}
+-->
+```
+
 ## Attribution and license
 
 Harry149 created the original Flotilla. Landomatic's original contributions in this distribution are licensed under [CC BY-NC 4.0](LICENSE-CC-BY-NC-4.0.txt). Upstream code, assets, and third-party components retain their respective terms. Earlier grants remain in effect for the copies distributed under them.

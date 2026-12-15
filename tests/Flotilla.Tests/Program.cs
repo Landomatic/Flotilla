@@ -341,6 +341,25 @@ var release = Updater.Parse("""
        {"name":"Flotilla.exe","size":140067886,"digest":"sha256:cd105244c91c3d8cebe424ef04d736815cdfafe347ee7ab0eb585a78eb725e3a","browser_download_url":"https://x/Flotilla.exe"}]}
     """);
 Check(release is { Version: "0.1.3", Notes: "- Mod authors", Size: 140067886, Download: "https://x/Flotilla.exe", Sha256: "cd105244c91c3d8cebe424ef04d736815cdfafe347ee7ab0eb585a78eb725e3a" }, "reads the latest release and its Flotilla.exe");
+var fullNotes = "Full notes on GitHub. " + new string('a', 500);
+Update? ParsePopup(string body) => Updater.Parse(System.Text.Json.JsonSerializer.Serialize(new
+{
+    tag_name = "v1.99.6",
+    body,
+    assets = new[] { new { name = "Flotilla.exe", size = 100, browser_download_url = "https://example.com/Flotilla.exe" } }
+}));
+var withSummary = ParsePopup(fullNotes + "\r\n\r\n<!-- flotilla-popup\r\n{\"en\":\"Short update.\",\"DE\":\"Kurzes Update.\"}\r\n-->");
+Check(withSummary is not null && withSummary.Notes == fullNotes
+    && withSummary.PopupNotes("de") == ("Kurzes Update.", false)
+    && withSummary.PopupNotes("en") == ("Short update.", false)
+    && withSummary.PopupNotes("fr") == ("Short update.", true), "an appended popup summary preserves full notes and supports the selected language and English fallback");
+Check(ParsePopup(fullNotes)?.PopupNotes("en") is { Text.Length: <= 420 } legacy && legacy.Text.EndsWith('…'),
+    "older releases use a capped excerpt");
+var badSummary = ParsePopup("Full notes.\n<!-- flotilla-popup\nnot JSON\n-->");
+var oversizeSummary = ParsePopup("Full notes.\n<!-- flotilla-popup\n{\"en\":\"Short update.\",\"de\":\"" + new string('a', 421) + "\"}\n-->");
+Check(badSummary?.PopupNotes("en") == ("Full notes.", false)
+    && oversizeSummary?.PopupNotes("de") == ("Short update.", true),
+    "invalid metadata keeps the ordinary notes and oversized summaries use an intact English fallback");
 Check(Updater.Parse("""{"name":"V0.2.0","prerelease":true,"assets":[{"name":"Flotilla.exe","size":1}]}""") is null, "a pre-release isn't offered");
 Check(Updater.Parse("""{"name":"V0.2.0","assets":[{"name":"Other.zip","size":1}]}""") is null, "a release without Flotilla.exe isn't offered");
 Check(Updater.Parse("""{"name":"V0.2.0","assets":[{"name":"Flotilla.exe","size":1}]}""") is { Sha256: null }, "a release without a checksum still works");
