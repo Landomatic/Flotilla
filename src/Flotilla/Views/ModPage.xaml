@@ -17,7 +17,7 @@
             <Border Background="{StaticResource PageShade}"/>
         </Grid>
 
-        <ScrollViewer x:Name="Scroller" Grid.Row="1" ui:ScrollFade.Enabled="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+        <ScrollViewer x:Name="Scroller" Grid.Row="1" Style="{StaticResource PageScroller}">
             <Grid Margin="28,0,20,48" MaxWidth="1180" HorizontalAlignment="Left">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>

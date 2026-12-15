@@ -840,18 +840,20 @@
 
     <Style TargetType="ScrollBar" BasedOn="{StaticResource ScrollBarBase}"/>
 
+    <Style x:Key="WideScrollBar" TargetType="ScrollBar" BasedOn="{StaticResource ScrollBarBase}">
+        <Style.Triggers>
+            <Trigger Property="Orientation" Value="Vertical">
+                <Setter Property="Width" Value="14"/>
+                <Setter Property="MinWidth" Value="14"/>
+                <Setter Property="Background" Value="{StaticResource Faint}"/>
+                <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
     <Style x:Key="PageScroller" TargetType="ScrollViewer">
         <Style.Resources>
-            <Style TargetType="ScrollBar" BasedOn="{StaticResource ScrollBarBase}">
-                <Style.Triggers>
-                    <Trigger Property="Orientation" Value="Vertical">
-                        <Setter Property="Width" Value="14"/>
-                        <Setter Property="MinWidth" Value="14"/>
-                        <Setter Property="Background" Value="{StaticResource Faint}"/>
-                        <Setter Property="Foreground" Value="{StaticResource Muted}"/>
-                    </Trigger>
-                </Style.Triggers>
-            </Style>
+            <Style TargetType="ScrollBar" BasedOn="{StaticResource WideScrollBar}"/>
         </Style.Resources>
         <Setter Property="Margin" Value="0,0,20,0"/>
         <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>

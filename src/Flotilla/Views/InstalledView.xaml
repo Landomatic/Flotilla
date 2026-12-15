@@ -205,6 +205,9 @@
                  ScrollViewer.CanContentScroll="True" VirtualizingPanel.ScrollUnit="Pixel"
                  VirtualizingStackPanel.CleanUpVirtualizedItem="OnRowVirtualizing"
                  PreviewKeyDown="OnListKey" MouseDoubleClick="OnRowDoubleClick">
+            <ListBox.Resources>
+                <Style TargetType="ScrollBar" BasedOn="{StaticResource WideScrollBar}"/>
+            </ListBox.Resources>
             <ListBox.ItemTemplate>
                 <DataTemplate>
                     <Grid x:Name="RowRoot" Height="72" Background="Transparent">

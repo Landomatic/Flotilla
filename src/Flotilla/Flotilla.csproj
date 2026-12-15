@@ -7,7 +7,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>Flotilla</RootNamespace>
-    <Version>1.99.7.2</Version>
+    <Version>1.99.7.3</Version>
     <Product>Flotilla</Product>
     <Description>UBOAT mod manager</Description>
     <ApplicationIcon>Flotilla.ico</ApplicationIcon>
