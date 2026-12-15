@@ -102,13 +102,13 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Button Style="{StaticResource TagButton}" Content="{Binding}" Click="OnTag" ToolTip="{ui:Translate &quot;See more mods with this tag&quot;}"/>
+                                    <Button Style="{StaticResource TagButton}" Content="{ui:Translate ., IsPath=True}" Click="OnTag" ToolTip="{ui:Translate &quot;See more mods with this tag&quot;}"/>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
 
                         <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
-                            <Button Style="{StaticResource Primary}" MinWidth="210" Content="{Binding Action}" IsEnabled="{Binding CanInstall}"
+                            <Button Style="{StaticResource Primary}" MinWidth="210" Content="{ui:Translate Action, IsPath=True}" IsEnabled="{Binding CanInstall}"
                                     Tag="{Binding Progress}" Click="OnInstall"/>
                             <Button Style="{StaticResource GhostButton}" Margin="10,0,0,0" Click="OnOpenInSteam"
                                     ToolTip="{ui:Translate &quot;Open the Workshop page in Steam. Subscribe there to install it with your own Steam account.&quot;}">
@@ -165,14 +165,14 @@
                     <Border x:Name="VoteCard" Margin="0,0,0,16" Padding="18,14,18,16" CornerRadius="{StaticResource Round}"
                             Background="{StaticResource Card}" BorderBrush="{StaticResource CardLine}" BorderThickness="1">
                         <StackPanel>
-                            <TextBlock x:Name="VoteQuestion" Text="{Binding Source='Does it work on your UBOAT?', Converter={StaticResource Upper}}" FontFamily="{StaticResource Display}" FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="VoteQuestion" FontFamily="{StaticResource Display}" FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap"/>
                             <TextBlock Text="{Binding VoteSummary}" Margin="0,4,0,12" FontSize="12.5" TextWrapping="Wrap" Foreground="{StaticResource Muted}"/>
                             <UniformGrid Columns="2">
                                 <ToggleButton Style="{StaticResource PillToggle}" Margin="0,0,6,0" HorizontalContentAlignment="Center"
-                                              IsChecked="{Binding VotedWorks, Mode=OneWay}" Click="OnVoteWorks" Content="It works"
+                                              IsChecked="{Binding VotedWorks, Mode=OneWay}" Click="OnVoteWorks" Content="{ui:Translate 'It works'}"
                                               ToolTip="{ui:Translate &quot;Tell other sailors it works on your version of UBOAT&quot;}"/>
                                 <ToggleButton Style="{StaticResource PillToggle}" Margin="6,0,0,0" HorizontalContentAlignment="Center"
-                                              IsChecked="{Binding VotedBroken, Mode=OneWay}" Click="OnVoteBroken" Content="It's broken"
+                                              IsChecked="{Binding VotedBroken, Mode=OneWay}" Click="OnVoteBroken" Content="{ui:Translate &quot;It's broken&quot;}"
                                               ToolTip="{ui:Translate &quot;Warn other sailors it's broken on your version of UBOAT&quot;}"/>
                             </UniformGrid>
                         </StackPanel>
@@ -180,8 +180,8 @@
                     <Border x:Name="Needs" Margin="0,0,0,16" Padding="18,14,18,8" CornerRadius="{StaticResource Round}" Visibility="Collapsed"
                             Background="{StaticResource Card}" BorderBrush="{StaticResource AccentRing}" BorderThickness="1">
                         <StackPanel>
-                            <TextBlock Text="{Binding Source='Needs these mods', Converter={StaticResource Upper}}" FontFamily="{StaticResource Display}" FontWeight="SemiBold" FontSize="15"/>
-                            <TextBlock Text="Its Workshop page lists these as required. Flotilla installs them with it." Margin="0,3,0,8" FontSize="12.5"
+                            <TextBlock Text="{ui:Translate 'Needs these mods'}" FontFamily="{StaticResource Display}" FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap"/>
+                            <TextBlock Text="{ui:Translate 'Its Workshop page lists these as required. Flotilla installs them with it.'}" Margin="0,3,0,8" FontSize="12.5"
                                        TextWrapping="Wrap" Foreground="{StaticResource Muted}"/>
                             <ItemsControl x:Name="NeedsList" Focusable="False">
                                 <ItemsControl.ItemTemplate>
@@ -191,7 +191,7 @@
                                             <DockPanel>
                                                 <Path x:Name="Mark" DockPanel.Dock="Left" Data="{StaticResource IconWarning}" Style="{StaticResource Icon}"
                                                       Stroke="{StaticResource Warn}" Width="13" Height="13" Margin="0,0,10,0"/>
-                                                <TextBlock x:Name="State" DockPanel.Dock="Right" Text="{Binding State}" Margin="10,0,0,0" FontSize="12" Foreground="{StaticResource Warn}"/>
+                                                <TextBlock x:Name="State" DockPanel.Dock="Right" Text="{ui:Translate State, IsPath=True}" Margin="10,0,0,0" FontSize="12" Foreground="{StaticResource Warn}"/>
                                                 <TextBlock Text="{Binding Name}" FontSize="13" Foreground="{StaticResource Text}" TextTrimming="CharacterEllipsis"/>
                                             </DockPanel>
                                         </Button>
@@ -213,10 +213,10 @@
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Border x:Name="Divider" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="0,12">
-                                        <Grid>
-                                            <TextBlock Text="{Binding Label}" FontSize="13" Foreground="{StaticResource Muted}"/>
-                                            <TextBlock Text="{Binding Value}" HorizontalAlignment="Right" FontSize="13" FontWeight="SemiBold"/>
-                                        </Grid>
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Value}" Margin="12,0,0,0" FontSize="13" FontWeight="SemiBold"/>
+                                            <TextBlock Text="{ui:Translate Label, IsPath=True}" TextWrapping="Wrap" FontSize="13" Foreground="{StaticResource Muted}"/>
+                                        </DockPanel>
                                     </Border>
                                     <DataTemplate.Triggers>
                                         <DataTrigger Binding="{Binding RelativeSource={RelativeSource PreviousData}}" Value="{x:Null}">
@@ -230,7 +230,7 @@
                     <Border x:Name="News" Margin="0,16,0,0" Padding="18,14,18,8" CornerRadius="{StaticResource Round}" Visibility="Collapsed"
                             Background="{StaticResource Card}" BorderBrush="{StaticResource CardLine}" BorderThickness="1">
                         <StackPanel>
-                            <TextBlock Text="{Binding Source='What\'s new', Converter={StaticResource Upper}}" FontFamily="{StaticResource Display}" FontWeight="SemiBold" FontSize="15"/>
+                            <TextBlock Text="{ui:Translate &quot;What's new&quot;}" FontFamily="{StaticResource Display}" FontWeight="SemiBold" FontSize="15"/>
                             <ItemsControl x:Name="NewsList" Margin="0,6,0,0" Focusable="False">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>

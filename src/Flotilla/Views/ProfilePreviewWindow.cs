@@ -9,6 +9,7 @@ namespace Flotilla.Views;
 public sealed record ProfilePreviewRow(int Position, string Name, string Key, bool IsInstalled, string CurrentState, string Version)
 {
     public string Availability => AppLanguage.Text(IsInstalled ? "Installed" : "Missing on this PC");
+    public string LocalizedState => AppLanguage.Text(CurrentState);
     public ulong? MissingWorkshopId => !IsInstalled && ModFolder.Missing(Key).WorkshopId is > 0 and var id ? id : null;
 }
 
@@ -16,7 +17,7 @@ public sealed class ProfilePreviewWindow : Window
 {
     public ProfilePreviewWindow(string name, IReadOnlyList<ProfilePreviewRow> rows, Action apply)
     {
-        Title = "Profile preview - " + name;
+        Title = string.Format(AppLanguage.Text("Profile preview – {0}"), name);
         Width = 1100; Height = 650; MinWidth = 850; MinHeight = 450;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         Background = (Brush)Application.Current.FindResource("Bg");
@@ -25,8 +26,8 @@ public sealed class ProfilePreviewWindow : Window
         var heading = new StackPanel { Margin = new Thickness(0, 0, 0, 15) };
         heading.Children.Add(new TextBlock
         {
-            Text = $"Saved load order for {name}",
-            FontSize = 24, FontWeight = FontWeights.Bold
+            Text = string.Format(AppLanguage.Text("Saved load order for {0}"), name),
+            FontSize = 24, FontWeight = FontWeights.Bold, TextWrapping = TextWrapping.Wrap
         });
         var missing = rows.Count(row => !row.IsInstalled);
         heading.Children.Add(new TextBlock
@@ -46,8 +47,8 @@ public sealed class ProfilePreviewWindow : Window
         var view = new GridView();
         foreach (var column in new[] { ("#", "Position", 42d), ("Mod", "Name", 265d), ("ID / folder", "Key", 150d),
             ("Availability", "Availability", 175d),
-            ("Current setup", "CurrentState", 120d), ("Installed version", "Version", 160d) })
-            view.Columns.Add(new GridViewColumn { Header = column.Item1, DisplayMemberBinding = new System.Windows.Data.Binding(column.Item2), Width = column.Item3 });
+            ("Current setup", "LocalizedState", 120d), ("Installed version", "Version", 160d) })
+            view.Columns.Add(new GridViewColumn { Header = AppLanguage.Text(column.Item1), DisplayMemberBinding = new System.Windows.Data.Binding(column.Item2), Width = column.Item3 });
         var list = new ListView { ItemsSource = rows, View = view,
             Background = (Brush)Application.Current.FindResource("Card"), Foreground = Foreground };
         list.SetResourceReference(ItemsControl.ItemContainerStyleProperty, "ProfilePreviewRow");

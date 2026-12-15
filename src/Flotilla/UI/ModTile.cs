@@ -38,9 +38,10 @@ public sealed class ModTile : Observable
     public WorkshopItem Item { get; private set; }
     public ulong Id => Item.Id;
     public string Title => Item.Title;
-    public string Subscribers => Item.Subscribers.ToString("N0");
+    static CultureInfo DisplayCulture => CultureInfo.GetCultureInfo(AppLanguage.Current.Code);
+    public string Subscribers => Item.Subscribers.ToString("N0", DisplayCulture);
     public string SubscribersLong => Item.Subscribers == 1 ? AppLanguage.Text("1 subscriber")
-        : string.Format(AppLanguage.Text("{0:N0} subscribers"), Item.Subscribers);
+        : string.Format(DisplayCulture, AppLanguage.Text("{0:N0} subscribers"), Item.Subscribers);
     public string Updated => string.Format(AppLanguage.Text("Updated {0}"), Ago(Item.Updated));
     public string Size => FormatSize(Item.Size);
     public string? Tag => Item.Tags.FirstOrDefault();
@@ -63,8 +64,10 @@ public sealed class ModTile : Observable
         Raise(nameof(VoteSummary));
         Raise(nameof(UpdateNote));
         Raise(nameof(Updated));
+        Raise(nameof(Subscribers));
         Raise(nameof(SubscribersLong));
         Raise(nameof(Action));
+        Raise(nameof(Facts));
     }
 
     string? game;
@@ -182,7 +185,9 @@ public sealed class ModTile : Observable
     public string Action => State switch
     {
         TileState.Queued => "Waiting to install",
-        TileState.Installing => Progress > 0 ? $"Installing {Progress * 100:0}%" : "Installing",
+        TileState.Installing => Progress > 0
+            ? string.Format(DisplayCulture, AppLanguage.Text("Installing {0:0}%"), Progress * 100)
+            : "Installing",
         TileState.Installed => "Reinstall",
         TileState.Outdated => "Update",
         TileState.Subscribed => AppLanguage.Text("Installed through Steam"),
@@ -203,8 +208,8 @@ public sealed class ModTile : Observable
     public IReadOnlyList<Fact> Facts =>
     [
         new("Size", Size),
-        new("Updated", Item.Updated.ToLocalTime().ToString("d MMM yyyy")),
-        new("Published", Item.Created.ToLocalTime().ToString("d MMM yyyy")),
+        new("Updated", Item.Updated.ToLocalTime().ToString("d", DisplayCulture)),
+        new("Published", Item.Created.ToLocalTime().ToString("d", DisplayCulture)),
         new("Subscribers", Subscribers),
         new("Workshop ID", Id.ToString()),
     ];
@@ -212,7 +217,8 @@ public sealed class ModTile : Observable
     public bool Matches(string query) =>
         query.Length == 0
         || Title.Contains(query, StringComparison.CurrentCultureIgnoreCase)
-        || Item.Tags.Any(tag => tag.Contains(query, StringComparison.CurrentCultureIgnoreCase));
+        || Item.Tags.Any(tag => tag.Contains(query, StringComparison.CurrentCultureIgnoreCase)
+            || AppLanguage.Text(tag).Contains(query, StringComparison.CurrentCultureIgnoreCase));
 
     public void Refresh(WorkshopItem item)
     {

@@ -84,7 +84,7 @@ var thread = new Thread(() =>
                 $"{language.Code} localizes Settings and refreshes the version in both views");
         }
         AppLanguage.Current.Select("en");
-        var creatorTile = new ModTile(new Flotilla.Steam.WorkshopItem(3342143865, "Fixture radio", "", "", 0, DateTime.UtcNow, DateTime.UtcNow, 0, [], Creator: 1));
+        var creatorTile = new ModTile(new Flotilla.Steam.WorkshopItem(3342143865, "Fixture communications", "", "", 0, DateTime.UtcNow, DateTime.UtcNow, 0, ["Radio"], Creator: 1));
         var star = new ToggleButton { Style = (Style)app.FindResource("StarToggle") };
         star.Measure(new Size(30, 30));
         star.ApplyTemplate();
@@ -140,6 +140,27 @@ var thread = new Thread(() =>
                 && toast != englishToast && toast.Contains(AppLanguage.Text("Off")),
                 $"{language.Code} localizes Browse sorting, Featured, the back caret, Steam install status, and activation feedback");
         }
+        AppLanguage.Current.Select("de");
+        var card = new Button { Style = (Style)app.FindResource("CardButton"), DataContext = creatorTile };
+        card.Measure(new Size(220, 280));
+        card.ApplyTemplate();
+        var badge = (TextBlock)card.Template.FindName("BadgeText", card);
+        modPage.ShowGameVersion("Uboat Expanded 0.9.3");
+        var voteQuestion = (TextBlock)modPage.FindName("VoteQuestion");
+        var needs = (ItemsControl)modPage.FindName("NeedsList");
+        var need = (Button)needs.ItemTemplate.LoadContent();
+        need.DataContext = new RequirementRow("Fixture dependency", "Installed, switched off", false, null);
+        need.Measure(new Size(280, 40));
+        need.Arrange(new Rect(0, 0, 280, 40));
+        need.UpdateLayout();
+        System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Background);
+        var needState = (TextBlock)((DockPanel)need.Content).Children[1];
+        Check(badge.Text == "Installiert" && creatorTile.Matches("Funk") && creatorTile.Matches("Radio"),
+            "Browse translates install badges and matches both translated and original Workshop tags");
+        Check(voteQuestion.Text == "Funktioniert der Mod mit Uboat Expanded 0.9.3?",
+            $"mod details translates the compatibility question ({voteQuestion.Text})");
+        Check(needState.Text == "Installiert, deaktiviert",
+            $"mod details translates the dependency status ({needState.Text})");
         AppLanguage.Current.Select("en");
         var order = (ListBox)view.FindName("Order");
         var row = (Grid)order.ItemTemplate.LoadContent();
@@ -256,6 +277,18 @@ var thread = new Thread(() =>
         Check(Equals(selectedRow.Foreground, app.FindResource("Text")) && Equals(selectedSurface.Background, app.FindResource("Ghost")),
             "selected preview rows keep theme text and selection fill");
         fullPreview.Close();
+        AppLanguage.Current.Select("de");
+        var translatedPreview = new ProfilePreviewWindow("Fixture profile", savedRows, () => { });
+        var translatedPanel = (DockPanel)translatedPreview.Content;
+        var translatedHeading = translatedPanel.Children.OfType<StackPanel>().First().Children.OfType<TextBlock>().First();
+        var translatedColumns = ((GridView)translatedPanel.Children.OfType<ListView>().Single().View).Columns;
+        Check(translatedPreview.Title == "Profilvorschau – Fixture profile"
+            && translatedHeading.Text == "Gespeicherte Ladereihenfolge für Fixture profile"
+            && translatedColumns.Any(column => Equals(column.Header, "Installierte Version"))
+            && savedRows[3].LocalizedState == "Ausgeblendet",
+            "Profile Preview localizes the window title, saved order heading, columns, and current state");
+        translatedPreview.Close();
+        AppLanguage.Current.Select("en");
         // Use an in-memory library without importing real profiles or reading Steam.
         var library = (Flotilla.Library)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(Flotilla.Library));
         void SetFixtureField(string property, object value) => typeof(Flotilla.Library)

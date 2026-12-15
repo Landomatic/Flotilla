@@ -665,7 +665,7 @@
                                     <StackPanel Orientation="Horizontal">
                                         <Path x:Name="BadgeIcon" Data="{StaticResource IconCheck}" Style="{StaticResource Icon}" Stroke="{StaticResource AccentText}"
                                               Width="10" Height="10" StrokeThickness="2.2" Margin="0,1,5,0"/>
-                                        <TextBlock x:Name="BadgeText" Text="{Binding Badge}" Foreground="{StaticResource AccentText}" FontSize="12" FontWeight="Bold"/>
+                                        <TextBlock x:Name="BadgeText" Text="{ui:Translate Badge, IsPath=True}" Foreground="{StaticResource AccentText}" FontSize="12" FontWeight="Bold"/>
                                     </StackPanel>
                                 </Border>
 
@@ -694,7 +694,7 @@
                                             </Border>
                                         </StackPanel>
                                         <Border x:Name="TagChip" Grid.Column="1" Margin="8,0,0,0" HorizontalAlignment="Right" MaxWidth="120" Background="{StaticResource TagBack}" CornerRadius="{StaticResource RoundLarge}" Padding="8,2,8,3">
-                                            <TextBlock Text="{Binding Tag}" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource TagText}" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{ui:Translate Tag, IsPath=True}" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource TagText}" TextTrimming="CharacterEllipsis"/>
                                         </Border>
                                     </Grid>
                                 </StackPanel>

@@ -11,6 +11,7 @@ public partial class ModPage : UserControl
 {
     ulong shown;
     string backLabel = "Browse";
+    string? gameVersion;
 
     public ModPage()
     {
@@ -39,8 +40,17 @@ public partial class ModPage : UserControl
 
     public void ShowGameVersion(string? version)
     {
-        VoteQuestion.Text = Themes.Heading(version is null ? "Does it work on your UBOAT?" : $"Does it work on UBOAT {version}?");
+        gameVersion = version;
+        RefreshVoteQuestion();
         VoteCard.Visibility = Sailors.Enabled ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    void RefreshVoteQuestion()
+    {
+        var text = gameVersion is null ? AppLanguage.Text("Does it work on your UBOAT?")
+            : string.Format(AppLanguage.Text("Does it work on {0}?"),
+                gameVersion.StartsWith("UBOAT", StringComparison.OrdinalIgnoreCase) ? gameVersion : $"UBOAT {gameVersion}");
+        VoteQuestion.Text = Themes.Heading(text);
     }
 
     void OnVoteWorks(object sender, RoutedEventArgs e)
@@ -88,6 +98,7 @@ public partial class ModPage : UserControl
     {
         BackText.Text = AppLanguage.Text(backLabel);
         AutomationProperties.SetName(BackButton, string.Format(AppLanguage.Text("Back to {0}"), BackText.Text));
+        RefreshVoteQuestion();
     }
 
     void OnTag(object sender, RoutedEventArgs e)

@@ -1173,7 +1173,7 @@ public partial class MainWindow : Window
             var knownTitle = workshopId is { } id ? library.Tiles.FirstOrDefault(tile => tile.Id == id)?.Title : null;
             return new Views.ProfilePreviewRow(index + 1, installed?.Name ?? saved?.Name ?? knownTitle ?? key, key,
                 installed is not null, installed?.Activation.ToString() ?? "—",
-                installed is null ? "—" : installed.Folder.Manifest?.Version ?? "Unknown");
+                installed is null ? "—" : installed.Folder.Manifest?.Version ?? AppLanguage.Text("Unknown"));
         }).ToList();
         new Views.ProfilePreviewWindow(item.Name, rows, () => library.ApplyProfile(item)) { Owner = this }.Show();
     }

@@ -32,9 +32,9 @@
                                        FontSize="15" LineHeight="22" LineStackingStrategy="BlockLineHeight" TextWrapping="Wrap" TextTrimming="WordEllipsis"
                                        Foreground="{StaticResource Soft}"/>
                             <StackPanel Orientation="Horizontal" Margin="0,20,0,0">
-                                <Button Style="{StaticResource Primary}" Content="{Binding Action}" IsEnabled="{Binding CanInstall}" Tag="{Binding Progress}"
+                                <Button Style="{StaticResource Primary}" Content="{ui:Translate Action, IsPath=True}" IsEnabled="{Binding CanInstall}" Tag="{Binding Progress}"
                                         MinWidth="120" Click="OnHeroInstall"/>
-                                <Button Style="{StaticResource GhostButton}" Content="View details" Margin="10,0,0,0" Click="OnHeroOpen"/>
+                                <Button Style="{StaticResource GhostButton}" Content="{ui:Translate 'View details'}" Margin="10,0,0,0" Click="OnHeroOpen"/>
                                 <Path Data="{StaticResource IconUsers}" Style="{StaticResource Icon}" Stroke="{StaticResource Muted}" Width="14" Height="14" Margin="20,0,7,0"/>
                                 <TextBlock Text="{Binding Subscribers}" VerticalAlignment="Center" FontSize="13" Foreground="{StaticResource Soft}"/>
                             </StackPanel>
