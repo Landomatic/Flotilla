@@ -90,6 +90,12 @@
                                       IsChecked="{Binding Settings.InstallAsSubscriptions}" Click="OnChanged" AutomationProperties.Name="{ui:Translate &quot;Install Workshop mods as Steam subscriptions&quot;}"/>
                         <StackPanel>
                             <TextBlock Text="{ui:Translate &quot;Install Workshop mods as Steam subscriptions&quot;}" Style="{StaticResource Label}"/>
+                            <Button Style="{StaticResource Primary}" HorizontalAlignment="Left"
+                                    Height="36" Padding="14,0" FontSize="13" Margin="0,8,0,4"
+                                    Click="OnLegacyUpgradeNotice"
+                                    Content="{ui:Translate &quot;Local vs. Workshop mods&quot;}"
+                                    AutomationProperties.Name="{ui:Translate &quot;Local vs. Workshop mods&quot;}"
+                                    ToolTip="{ui:Translate &quot;Read the upgrade notice about local and Workshop mods.&quot;}"/>
                             <TextBlock Style="{StaticResource Hint}"
                                        Text="{ui:Translate &quot;This setting chooses how new installs and imports are handled. It doesn't convert existing mods. Backup behavior follows the installed copy: Flotilla-managed local downloads may have update backups; Steam subscriptions don't receive Flotilla's automatic backups. Existing Steam subscriptions are reused in either mode. A failed subscription never falls back to local installation.&quot;}"/>
                             <TextBlock x:Name="SubscriptionBackupHint" Margin="0,8,0,0">
@@ -106,11 +112,6 @@
                             </TextBlock>
                             <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0"
                                        Text="{ui:Translate &quot;Changing this switch alone keeps your existing installations and backups. It does not move them or create a backup now. Restoring an old local copy uses a separate local version; it does not roll back Steam's Workshop copy.&quot;}"/>
-                            <Button Style="{StaticResource Quiet}" HorizontalAlignment="Left" Margin="0,8,0,0"
-                                    Click="OnLegacyUpgradeNotice"
-                                    Content="{ui:Translate &quot;Local vs. Workshop mods&quot;}"
-                                    AutomationProperties.Name="{ui:Translate &quot;Local vs. Workshop mods&quot;}"
-                                    ToolTip="{ui:Translate &quot;Read the upgrade notice about local and Workshop mods.&quot;}"/>
                         </StackPanel>
                     </DockPanel>
                     <Border Style="{StaticResource Rule}"/>
