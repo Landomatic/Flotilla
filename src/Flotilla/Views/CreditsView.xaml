@@ -21,7 +21,7 @@
         </Style>
     </UserControl.Resources>
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" ui:ScrollFade.Enabled="True">
+    <ScrollViewer Style="{StaticResource PageScroller}">
         <StackPanel Margin="28,10,28,40" MaxWidth="1040" HorizontalAlignment="Left">
             <TextBlock Text="{ui:Translate 'Credits'}" FontFamily="{StaticResource Display}" FontStretch="{StaticResource DisplayStretch}" FontWeight="SemiBold" FontSize="32"/>
 

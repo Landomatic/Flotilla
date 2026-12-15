@@ -39,7 +39,7 @@
         </Style>
     </UserControl.Resources>
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" ui:ScrollFade.Enabled="True">
+    <ScrollViewer Style="{StaticResource PageScroller}">
         <StackPanel Margin="28,10,28,40" MaxWidth="820" HorizontalAlignment="Left">
             <TextBlock Text="{ui:Translate 'Settings'}" FontFamily="{StaticResource Display}" FontStretch="{StaticResource DisplayStretch}" FontWeight="SemiBold" FontSize="32"/>
             <TextBlock x:Name="VersionText" Margin="0,6,0,0" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource Soft}" TextWrapping="Wrap"/>

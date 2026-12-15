@@ -53,7 +53,8 @@ public partial class WorkshopView : UserControl
 {
     const double CardWidth = 220;
     const double Gap = 18;
-    const double Gutters = 56;
+    // The resize event now measures the inset scroller; keep room for its wider scrollbar.
+    const double Gutters = 62;
 
     string query = "";
     string sort = "popular";

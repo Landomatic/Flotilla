@@ -775,10 +775,10 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Thumb">
-                    <Border x:Name="Bar" Background="{StaticResource Ghost}" CornerRadius="3"/>
+                    <Border x:Name="Bar" Background="{TemplateBinding Background}" CornerRadius="3"/>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bar" Property="Background" Value="{StaticResource GhostHover}"/>
+                            <Setter TargetName="Bar" Property="Background" Value="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}}"/>
                         </Trigger>
                         <Trigger Property="IsDragging" Value="True">
                             <Setter TargetName="Bar" Property="Background" Value="{StaticResource Muted}"/>
@@ -789,9 +789,11 @@
         </Setter>
     </Style>
 
-    <Style TargetType="ScrollBar">
+    <Style x:Key="ScrollBarBase" TargetType="ScrollBar">
         <Setter Property="Width" Value="8"/>
         <Setter Property="MinWidth" Value="8"/>
+        <Setter Property="Background" Value="{StaticResource Ghost}"/>
+        <Setter Property="Foreground" Value="{StaticResource GhostHover}"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ScrollBar">
@@ -803,7 +805,7 @@
                             <RepeatButton Style="{StaticResource PageButton}" Command="ScrollBar.PageDownCommand"/>
                         </Track.IncreaseRepeatButton>
                         <Track.Thumb>
-                            <Thumb Style="{StaticResource ScrollThumb}"/>
+                            <Thumb Style="{StaticResource ScrollThumb}" Background="{TemplateBinding Background}" Foreground="{TemplateBinding Foreground}"/>
                         </Track.Thumb>
                     </Track>
                 </ControlTemplate>
@@ -826,7 +828,7 @@
                                     <RepeatButton Style="{StaticResource PageButton}" Command="ScrollBar.PageRightCommand"/>
                                 </Track.IncreaseRepeatButton>
                                 <Track.Thumb>
-                                    <Thumb Style="{StaticResource ScrollThumb}"/>
+                                    <Thumb Style="{StaticResource ScrollThumb}" Background="{TemplateBinding Background}" Foreground="{TemplateBinding Foreground}"/>
                                 </Track.Thumb>
                             </Track>
                         </ControlTemplate>
@@ -834,6 +836,28 @@
                 </Setter>
             </Trigger>
         </Style.Triggers>
+    </Style>
+
+    <Style TargetType="ScrollBar" BasedOn="{StaticResource ScrollBarBase}"/>
+
+    <Style x:Key="PageScroller" TargetType="ScrollViewer">
+        <Style.Resources>
+            <Style TargetType="ScrollBar" BasedOn="{StaticResource ScrollBarBase}">
+                <Style.Triggers>
+                    <Trigger Property="Orientation" Value="Vertical">
+                        <Setter Property="Width" Value="14"/>
+                        <Setter Property="MinWidth" Value="14"/>
+                        <Setter Property="Background" Value="{StaticResource Faint}"/>
+                        <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
+        </Style.Resources>
+        <Setter Property="Margin" Value="0,0,20,0"/>
+        <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
+        <Setter Property="HorizontalScrollBarVisibility" Value="Disabled"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="ui:ScrollFade.Enabled" Value="True"/>
     </Style>
 
     <Style TargetType="ContextMenu">

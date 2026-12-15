@@ -151,7 +151,8 @@ public partial class InstalledView : UserControl
 
     string query = "";
 
-    bool Filtering => query.Length > 0 || profileFilter is not null || StatusFilter != InstalledStatusFilter.All || SourceFilter != InstalledSourceFilter.All;
+    bool HasFilters => profileFilter is not null || StatusFilter != InstalledStatusFilter.All || SourceFilter != InstalledSourceFilter.All;
+    bool Filtering => query.Length > 0 || HasFilters;
 
     InstalledStatusFilter StatusFilter => Library.Settings.ModStatusFilter
         ?? (Library.Settings.HideSwitchedOff ? InstalledStatusFilter.On : InstalledStatusFilter.All);
@@ -256,6 +257,7 @@ public partial class InstalledView : UserControl
     void UpdateFilterControls()
     {
         HideOff.IsEnabled = FiltersButton.IsEnabled = query.Length == 0;
+        ClearFiltersButton.Visibility = HasFilters ? Visibility.Visible : Visibility.Collapsed;
         ProfileFilterButton.Visibility = profileFilter is null ? Visibility.Collapsed : Visibility.Visible;
         ProfileFilterButton.Content = profileFilter is null ? null
             : $"{AppLanguage.Text("Profile")}: {profileFilter.Name}{(query.Length > 0 ? $" ({AppLanguage.Text("Paused").ToLowerInvariant()})" : "")}  ×";

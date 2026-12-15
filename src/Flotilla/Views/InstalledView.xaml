@@ -165,7 +165,13 @@
                 </DockPanel.Style>
                 <ToggleButton x:Name="HideOff" DockPanel.Dock="Right" Style="{StaticResource PillToggle}" Content="{ui:Translate 'Hide switched-off mods'}"
                               Click="OnHideOff" ToolTip="{ui:Translate &quot;Only show the mods that are switched on&quot;}"/>
-                <Button x:Name="FiltersButton" DockPanel.Dock="Right" Style="{StaticResource Quiet}" Margin="0,0,14,0"
+                <Button x:Name="ClearFiltersButton" DockPanel.Dock="Right" Style="{StaticResource GhostButton}"
+                        Width="36" Height="36" Padding="0" Margin="0,0,10,0" Visibility="Collapsed"
+                        Click="OnClearFilters" ToolTip="{ui:Translate 'Clear filters'}" AutomationProperties.Name="{ui:Translate 'Clear filters'}">
+                    <Path Data="{StaticResource IconClose}" Style="{StaticResource Icon}" Width="12" Height="12"
+                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                </Button>
+                <Button x:Name="FiltersButton" DockPanel.Dock="Right" Style="{StaticResource Quiet}" Margin="0,0,10,0"
                         Click="OnFilters">
                     <TextBlock x:Name="FiltersLabel" Text="{ui:Translate 'Filters'}" MaxWidth="260" TextTrimming="CharacterEllipsis"/>
                     <Button.ContextMenu>

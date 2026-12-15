@@ -158,11 +158,10 @@
     <ItemsControl x:Name="Rows" Focusable="False"
                   VirtualizingPanel.IsVirtualizing="True"
                   VirtualizingPanel.VirtualizationMode="Recycling"
-                  VirtualizingPanel.ScrollUnit="Pixel"
-                  SizeChanged="OnResized">
+                  VirtualizingPanel.ScrollUnit="Pixel">
         <ItemsControl.Template>
             <ControlTemplate TargetType="ItemsControl">
-                <ScrollViewer CanContentScroll="True" Focusable="False" ui:ScrollFade.Enabled="True" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                <ScrollViewer Style="{StaticResource PageScroller}" CanContentScroll="True" SizeChanged="OnResized">
                     <ItemsPresenter/>
                 </ScrollViewer>
             </ControlTemplate>
