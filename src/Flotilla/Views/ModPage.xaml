@@ -51,7 +51,7 @@
                     </Grid>
 
                     <StackPanel Grid.Column="1" Margin="32,0,0,0" VerticalAlignment="Center">
-                        <Button x:Name="BackButton" Style="{StaticResource Quiet}" HorizontalAlignment="Left" Click="OnBack" AutomationProperties.Name="Back to Browse">
+                        <Button x:Name="BackButton" Style="{StaticResource Quiet}" HorizontalAlignment="Left" Click="OnBack">
                             <StackPanel Orientation="Horizontal">
                                 <Path Data="{StaticResource IconBack}" Style="{StaticResource Icon}" Width="7" Height="11" StrokeThickness="1.8"/>
                                 <TextBlock x:Name="BackText" Text="{ui:Translate 'Browse'}" Margin="9,0,0,0"/>
@@ -153,7 +153,7 @@
                     </Grid.ColumnDefinitions>
 
                     <StackPanel Margin="0,0,48,0">
-                        <TextBlock Text="{Binding Source='About this mod', Converter={StaticResource Upper}}" FontFamily="{StaticResource Display}" FontStretch="{StaticResource DisplayStretch}" FontWeight="SemiBold" FontSize="22"/>
+                        <TextBlock Text="{ui:Translate 'About this mod'}" FontFamily="{StaticResource Display}" FontStretch="{StaticResource DisplayStretch}" FontWeight="SemiBold" FontSize="22"/>
                         <RichTextBox x:Name="Description" Margin="-2,12,0,0" MaxWidth="760" HorizontalAlignment="Left"
                                      IsReadOnly="True" IsDocumentEnabled="True" Background="Transparent" BorderThickness="0" Padding="0"
                                      Foreground="{StaticResource Text}" SelectionBrush="{StaticResource Accent}"

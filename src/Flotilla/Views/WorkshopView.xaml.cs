@@ -14,7 +14,9 @@ public sealed record HeroDot(int Index, bool Current);
 public sealed class HeroRow(IReadOnlyList<ModTile> tiles, bool featured) : Observable
 {
     public IReadOnlyList<ModTile> Tiles { get; } = tiles;
-    public string Label { get; } = featured ? "Featured" : "Most subscribed on the Workshop";
+    public string Label => AppLanguage.Text(Featured ? "Featured" : "Most subscribed on the Workshop");
+    internal bool Featured { get; } = featured;
+    internal void RefreshLanguage() => Raise(nameof(Label));
     public ModTile Tile => Tiles[Index];
     public IReadOnlyList<HeroDot> Dots => Tiles.Count < 2 ? [] : [.. Tiles.Select((_, i) => new HeroDot(i, i == Index))];
     public bool Paused { get; set; }
@@ -98,12 +100,18 @@ public partial class WorkshopView : UserControl
 
     public bool ShowsAuthor => author != 0;
 
+    public void RefreshLanguage()
+    {
+        hero?.RefreshLanguage();
+        Refresh();
+    }
+
     public void ShowAuthor(ulong id, string name)
     {
         authorLookup?.Cancel();
         authorLookup = new CancellationTokenSource();
         authorItems = null;
-        authorLookupNote = " · checking collaborations…";
+        authorLookupNote = "Checking collaborations…";
         author = id;
         authorName = name;
         Refresh();
@@ -118,7 +126,7 @@ public partial class WorkshopView : UserControl
             var found = await Steam.WorkshopCreators.Shared.AuthorItemsAsync(id, cancel);
             if (cancel.IsCancellationRequested || author != id) return;
             authorItems = found;
-            authorLookupNote = found is null ? " · couldn't check collaborations" : "";
+            authorLookupNote = found is null ? "Couldn't check collaborations" : "";
             Refresh();
         }
         catch (OperationCanceledException) { }
@@ -243,16 +251,18 @@ public partial class WorkshopView : UserControl
         var rows = new List<object>();
         if (author != 0)
         {
-            rows.Add(new SectionRow($"Mods by {authorName}", (tiles.Count == 1 ? "1 mod" : $"{tiles.Count:N0} mods") + authorLookupNote, sort, hideInstalled, favouritesOnly, Clearable: true));
+            rows.Add(new SectionRow(string.Format(AppLanguage.Text("Mods by {0}"), authorName),
+                ModCount(tiles.Count) + (authorLookupNote.Length == 0 ? "" : " · " + AppLanguage.Text(authorLookupNote)),
+                sort, hideInstalled, favouritesOnly, Clearable: true));
         }
         else if (query.Length == 0)
         {
             rows.Add(Hero(library));
-            rows.Add(new SectionRow("All mods", $"{tiles.Count:N0} mods", sort, hideInstalled, favouritesOnly));
+            rows.Add(new SectionRow(AppLanguage.Text("All mods"), ModCount(tiles.Count), sort, hideInstalled, favouritesOnly));
         }
         else
         {
-            rows.Add(new SectionRow("Results", $"{tiles.Count:N0} of {all.Count:N0}", sort, hideInstalled, favouritesOnly));
+            rows.Add(new SectionRow(AppLanguage.Text("Results"), string.Format(AppLanguage.Text("{0:N0} of {1:N0}"), tiles.Count, all.Count), sort, hideInstalled, favouritesOnly));
         }
 
         rows.AddRange(tiles.Chunk(columns).Select(chunk => new TileRow(chunk, columns)));
@@ -272,7 +282,11 @@ public partial class WorkshopView : UserControl
         var featured = library.FeaturedIds.Select(byId.GetValueOrDefault).OfType<ModTile>().ToList();
         List<ModTile> picks = featured.Count > 0 ? featured : [library.Tiles.MaxBy(t => t.Item.Subscribers)!];
 
-        if (hero is null || !hero.Tiles.SequenceEqual(picks)) hero = new HeroRow(picks, featured.Count > 0);
+        if (hero is null || hero.Featured != (featured.Count > 0) || !hero.Tiles.SequenceEqual(picks))
+            hero = new HeroRow(picks, featured.Count > 0);
         return hero;
     }
+
+    static string ModCount(int count) => count == 1 ? AppLanguage.Text("1 mod")
+        : string.Format(AppLanguage.Text("{0:N0} mods"), count);
 }

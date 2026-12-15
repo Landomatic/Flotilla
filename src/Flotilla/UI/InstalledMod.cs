@@ -98,9 +98,9 @@ public sealed class InstalledMod(ModFolder folder) : Observable
 
     public string SourceLabel => Source switch
     {
-        ModSource.Steam => "Steam",
+        ModSource.Steam => "Steam mod",
         ModSource.Download => "Flotilla",
-        ModSource.Local => "Local",
+        ModSource.Local => "Local mod",
         _ => "Missing",
     };
 

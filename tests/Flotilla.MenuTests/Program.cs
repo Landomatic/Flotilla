@@ -55,6 +55,9 @@ var thread = new Thread(() =>
         var creditsView = new CreditsView();
         var creditsVersion = (TextBlock)creditsView.FindName("VersionText");
         var creditsEnglish = creditsVersion.Text;
+        var settingsVersion = (TextBlock)settingsView.FindName("VersionText");
+        Check(creditsEnglish == "Flotilla version " + Flotilla.Updater.Current && settingsVersion.Text == creditsEnglish,
+            "Credits and Settings explicitly show the running Flotilla version");
         const string settingsLabel = "Install Workshop mods as Steam subscriptions";
         var subscriptionSwitch = (ToggleButton)settingsView.FindName("SteamSubscriptionToggle");
         var backupHint = (TextBlock)settingsView.FindName("SubscriptionBackupHint");
@@ -77,8 +80,8 @@ var thread = new Thread(() =>
                 && steamBackup == AppLanguage.Text(steamBackupEnglish) && steamBackup != steamBackupEnglish
                 && backupHint.Text == AppLanguage.Text(localBackupEnglish) && backupHint.Text != localBackupEnglish
                 && creditsVersion.Text != creditsEnglish
-                && creditsVersion.Text.Contains("Harry149") && creditsVersion.Text.Contains("Landomatic"),
-                $"{language.Code} localizes Settings and refreshes the Credits version line");
+                && creditsVersion.Text == settingsVersion.Text && creditsVersion.Text.Contains(Flotilla.Updater.Current),
+                $"{language.Code} localizes Settings and refreshes the version in both views");
         }
         AppLanguage.Current.Select("en");
         var creatorTile = new ModTile(new Flotilla.Steam.WorkshopItem(3342143865, "Fixture radio", "", "", 0, DateTime.UtcNow, DateTime.UtcNow, 0, [], Creator: 1));
@@ -114,6 +117,30 @@ var thread = new Thread(() =>
         typeof(ModPage).GetMethod("OnAuthor", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
             .Invoke(modPage, [collaboratorButton, new RoutedEventArgs()]);
         Check(clickedCreator?.Name == "Landomatic" && clickedCreator.Id == 2, "mod-page collaborator action selects that person's identity");
+        var browseView = new WorkshopView();
+        var section = (DataTemplate)browseView.Resources[new DataTemplateKey(typeof(SectionRow))];
+        var sortPanel = ((Grid)section.LoadContent()).Children.OfType<WrapPanel>().Single();
+        var sortButtons = sortPanel.Children.OfType<RadioButton>().ToArray();
+        var activationMessage = typeof(Flotilla.Library).GetMethod("ActivationMessage",
+            System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!;
+        var hero = new HeroRow([creatorTile], featured: true);
+        creatorTile.Settle(subscribed: true, installed: true, outdated: false);
+        var englishToast = (string)activationMessage.Invoke(null, [ModSource.Steam, ModActivation.Off])!;
+        var backText = (TextBlock)modPage.FindName("BackText");
+        foreach (var language in AppLanguage.Languages.Where(language => language.Code != "en"))
+        {
+            AppLanguage.Current.Select(language.Code);
+            modPage.RefreshLanguage();
+            var toast = (string)activationMessage.Invoke(null, [ModSource.Steam, ModActivation.Off])!;
+            Check(sortButtons.Select(button => button.Content).SequenceEqual(
+                    new[] { "Popular", "Recently updated", "Newest", "Name" }.Select(AppLanguage.Text))
+                && hero.Label == AppLanguage.Text("Featured") && hero.Label != "Featured"
+                && backText.Text == AppLanguage.Text("Browse") && backText.Text != "Browse"
+                && creatorTile.Action == AppLanguage.Text("Installed through Steam") && creatorTile.Action != "Installed through Steam"
+                && toast != englishToast && toast.Contains(AppLanguage.Text("Off")),
+                $"{language.Code} localizes Browse sorting, Featured, the back caret, Steam install status, and activation feedback");
+        }
+        AppLanguage.Current.Select("en");
         var order = (ListBox)view.FindName("Order");
         var row = (Grid)order.ItemTemplate.LoadContent();
         var mod = new InstalledMod(new ModFolder("Fixture", ModSource.Local, @"C:\fixture\Fixture", null)) { Enabled = true };

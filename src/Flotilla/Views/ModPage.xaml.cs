@@ -10,10 +10,12 @@ namespace Flotilla.Views;
 public partial class ModPage : UserControl
 {
     ulong shown;
+    string backLabel = "Browse";
 
     public ModPage()
     {
         InitializeComponent();
+        RefreshLanguage();
         DataContextChanged += (_, _) => ShowDescription();
     }
 
@@ -74,12 +76,18 @@ public partial class ModPage : UserControl
 
     public string BackLabel
     {
-        get => BackText.Text;
+        get => backLabel;
         set
         {
-            BackText.Text = value;
-            AutomationProperties.SetName(BackButton, $"Back to {value}");
+            backLabel = value;
+            RefreshLanguage();
         }
+    }
+
+    public void RefreshLanguage()
+    {
+        BackText.Text = AppLanguage.Text(backLabel);
+        AutomationProperties.SetName(BackButton, string.Format(AppLanguage.Text("Back to {0}"), BackText.Text));
     }
 
     void OnTag(object sender, RoutedEventArgs e)

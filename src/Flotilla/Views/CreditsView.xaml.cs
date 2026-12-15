@@ -21,7 +21,7 @@ public partial class CreditsView : UserControl
     }
 
     public void RefreshLanguage() => VersionText.Text = string.Format(
-        AppLanguage.Text("Flotilla {0} · Original app by Harry149 · Maintained by Landomatic"), Updater.Current);
+        AppLanguage.Text("Flotilla version {0}"), Updater.Current);
 
     void OnGitHub(object sender, RoutedEventArgs e) => Shell.Open("https://github.com/Harry149");
 

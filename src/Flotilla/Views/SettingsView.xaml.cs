@@ -14,6 +14,7 @@ public partial class SettingsView : UserControl
     public SettingsView()
     {
         InitializeComponent();
+        RefreshLanguage();
         IsVisibleChanged += async (_, _) =>
         {
             if (!IsVisible || DataContext is not Library library) return;
@@ -28,9 +29,7 @@ public partial class SettingsView : UserControl
 
     public void RefreshLanguage()
     {
-        VersionText.Text = string.Format(
-            AppLanguage.Text("Flotilla {0}. Updates come from Landomatic's GitHub releases. This release uses the original Flotilla settings location."),
-            Updater.Current);
+        VersionText.Text = string.Format(AppLanguage.Text("Flotilla version {0}"), Updater.Current);
         if (DataContext is Library { Settings: var settings })
             FolderText.Text = settings.DataFolder is { Length: > 0 } custom && custom != Paths.Game
                 ? string.Format(AppLanguage.Text("{0} (used after Flotilla restarts)"), custom)

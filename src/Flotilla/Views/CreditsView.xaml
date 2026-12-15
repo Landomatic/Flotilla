@@ -41,7 +41,7 @@
                             </Border>
                             <StackPanel Margin="18,0,0,0" VerticalAlignment="Center">
                                 <TextBlock Text="{ui:Translate 'Made by Harry'}" FontFamily="{StaticResource Display}" FontStretch="{StaticResource DisplayStretch}" FontWeight="SemiBold" FontSize="28" TextWrapping="Wrap"/>
-                                <TextBlock x:Name="VersionText" TextWrapping="Wrap" Margin="0,2,0,0" FontSize="13" Foreground="{StaticResource Muted}"/>
+                                <TextBlock x:Name="VersionText" TextWrapping="Wrap" Margin="0,4,0,0" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource Soft}"/>
                             </StackPanel>
                         </DockPanel>
 

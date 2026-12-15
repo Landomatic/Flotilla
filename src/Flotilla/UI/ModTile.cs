@@ -39,7 +39,8 @@ public sealed class ModTile : Observable
     public ulong Id => Item.Id;
     public string Title => Item.Title;
     public string Subscribers => Item.Subscribers.ToString("N0");
-    public string SubscribersLong => Item.Subscribers == 1 ? "1 subscriber" : $"{Item.Subscribers:N0} subscribers";
+    public string SubscribersLong => Item.Subscribers == 1 ? AppLanguage.Text("1 subscriber")
+        : string.Format(AppLanguage.Text("{0:N0} subscribers"), Item.Subscribers);
     public string Updated => string.Format(AppLanguage.Text("Updated {0}"), Ago(Item.Updated));
     public string Size => FormatSize(Item.Size);
     public string? Tag => Item.Tags.FirstOrDefault();
@@ -56,12 +57,14 @@ public sealed class ModTile : Observable
         : MadeForOther ? string.Format(AppLanguage.Text("Made for UBOAT {0}. You have {1}, so it may not work."), made, game)
         : string.Format(AppLanguage.Text("Made for UBOAT {0}, the version you have."), made);
 
-    internal void RefreshTooltips()
+    internal void RefreshLanguage()
     {
         Raise(nameof(MadeForTip));
         Raise(nameof(VoteSummary));
         Raise(nameof(UpdateNote));
         Raise(nameof(Updated));
+        Raise(nameof(SubscribersLong));
+        Raise(nameof(Action));
     }
 
     string? game;
@@ -182,7 +185,7 @@ public sealed class ModTile : Observable
         TileState.Installing => Progress > 0 ? $"Installing {Progress * 100:0}%" : "Installing",
         TileState.Installed => "Reinstall",
         TileState.Outdated => "Update",
-        TileState.Subscribed => "Installed through Steam",
+        TileState.Subscribed => AppLanguage.Text("Installed through Steam"),
         TileState.Failed => "Try again",
         _ => "Install",
     };

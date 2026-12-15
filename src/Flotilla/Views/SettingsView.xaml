@@ -42,6 +42,7 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" ui:ScrollFade.Enabled="True">
         <StackPanel Margin="28,10,28,40" MaxWidth="820" HorizontalAlignment="Left">
             <TextBlock Text="{ui:Translate 'Settings'}" FontFamily="{StaticResource Display}" FontStretch="{StaticResource DisplayStretch}" FontWeight="SemiBold" FontSize="32"/>
+            <TextBlock x:Name="VersionText" Margin="0,6,0,0" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource Soft}" TextWrapping="Wrap"/>
             <TextBlock Text="{ui:Translate &quot;Changes save as soon as you make them.&quot;}" Margin="0,6,0,0" Foreground="{StaticResource Muted}"/>
 
             <TextBlock Text="{ui:Translate &quot;Playing&quot;}" Style="{StaticResource Section}"/>
@@ -160,7 +161,7 @@
                                       ToolTip="{ui:Translate &quot;Check Landomatic's Flotilla releases&quot;}" IsChecked="{Binding Settings.CheckForUpdates}" Click="OnChanged" AutomationProperties.Name="{ui:Translate 'Check for Flotilla updates when it starts'}"/>
                         <StackPanel>
                             <TextBlock Text="{ui:Translate 'Check for Flotilla updates when it starts'}" Style="{StaticResource Label}"/>
-                            <TextBlock x:Name="VersionText" Style="{StaticResource Hint}"/>
+                            <TextBlock Text="{ui:Translate &quot;Updates come from Landomatic's GitHub releases. This release uses the original Flotilla settings location.&quot;}" Style="{StaticResource Hint}"/>
                             <WrapPanel Margin="0,12,0,0">
                                 <Button Style="{StaticResource GhostButton}" Height="32" Padding="14,0" FontSize="13" Content="{ui:Translate 'Check now'}" Click="OnCheckUpdates"/>
                                 <Button Style="{StaticResource GhostButton}" Height="32" Padding="14,0" FontSize="13" Margin="10,0,0,0" Content="{ui:Translate 'Show the tour'}" Click="OnTour"/>

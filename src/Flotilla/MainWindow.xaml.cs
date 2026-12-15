@@ -466,10 +466,14 @@ public partial class MainWindow : Window
                 InstalledPage.RefreshLanguage();
                 SettingsPage.RefreshLanguage();
                 CreditsPage.RefreshLanguage();
+                Browse.RefreshLanguage();
+                Details.RefreshLanguage();
+                ShowSailors(sailorCount);
+                if (Library.Resting) OnRestingChanged();
                 Downloads.ToolTip = AppLanguage.Text(downloadsTip);
                 var installedTiles = library.Installed.Select(mod => mod.Tile).OfType<ModTile>();
                 foreach (var tile in library.Tiles.Concat(installedTiles).Append(open).OfType<ModTile>().Distinct())
-                    tile.RefreshTooltips();
+                    tile.RefreshLanguage();
             };
             menu.Items.Add(item);
         }
@@ -915,13 +919,17 @@ public partial class MainWindow : Window
     {
         if (count is not > 0) return;
 
-        awake = ((Geometry)FindResource("IconUsers"), count == 1 ? "Flotilla is assisting 1 sailor" : $"Flotilla is assisting {count:N0} sailors",
+        sailorCount = count;
+        var label = count == 1 ? AppLanguage.Text("Flotilla is assisting 1 sailor")
+            : string.Format(AppLanguage.Text("Flotilla is assisting {0:N0} sailors"), count);
+        awake = ((Geometry)FindResource("IconUsers"), label,
             "People with Flotilla open right now. You can stop being counted in Settings.");
         if (!Library.Resting) ShowTopBar(awake.Value);
     }
 
     // What the top bar shows when UBOAT isn't running, kept aside while Flotilla rests.
     (Geometry Icon, string Text, string Tip)? awake;
+    long? sailorCount;
     string downloadsTip = "Flotilla by Landomatic, based on Harry149's original app. Installs and imports update your Steam subscriptions and UBOAT load list.";
 
     void ShowTopBar((Geometry Icon, string Text, string Tip) shown)
@@ -938,7 +946,7 @@ public partial class MainWindow : Window
         if (Library.Resting)
         {
             if (Downloads.Visibility == Visibility.Visible) awake ??= (DownloadsIcon.Data, DownloadsText.Text, downloadsTip);
-            ShowTopBar(((Geometry)FindResource("IconSonar"), "Flotilla is resting while you play",
+            ShowTopBar(((Geometry)FindResource("IconSonar"), AppLanguage.Text("Flotilla is resting while you play"),
                 "Flotilla pauses its own background work while UBOAT runs. Change this in Settings."));
         }
         else if (awake is { } shown) ShowTopBar(shown);
