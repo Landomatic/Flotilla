@@ -151,7 +151,8 @@ public partial class InstalledView : UserControl
 
     string query = "";
 
-    bool Filtering => query.Length > 0 || profileFilter is not null || StatusFilter != InstalledStatusFilter.All || SourceFilter != InstalledSourceFilter.All;
+    bool HasFilters => profileFilter is not null || StatusFilter != InstalledStatusFilter.All || SourceFilter != InstalledSourceFilter.All;
+    bool Filtering => query.Length > 0 || HasFilters;
 
     InstalledStatusFilter StatusFilter => Library.Settings.ModStatusFilter
         ?? (Library.Settings.HideSwitchedOff ? InstalledStatusFilter.On : InstalledStatusFilter.All);
@@ -246,25 +247,34 @@ public partial class InstalledView : UserControl
         ApplyFilter();
     }
 
+    public void RefreshLanguage()
+    {
+        if (DataContext is Library library) library.RefreshInstalledLanguage();
+        UpdateFilterControls();
+        UpdateFilterHint();
+    }
+
     void UpdateFilterControls()
     {
         HideOff.IsEnabled = FiltersButton.IsEnabled = query.Length == 0;
+        ClearFiltersButton.Visibility = HasFilters ? Visibility.Visible : Visibility.Collapsed;
         ProfileFilterButton.Visibility = profileFilter is null ? Visibility.Collapsed : Visibility.Visible;
         ProfileFilterButton.Content = profileFilter is null ? null
-            : $"Profile: {profileFilter.Name}{(query.Length > 0 ? " (paused)" : "")}  ×";
+            : $"{AppLanguage.Text("Profile")}: {profileFilter.Name}{(query.Length > 0 ? $" ({AppLanguage.Text("Paused").ToLowerInvariant()})" : "")}  ×";
         HideOff.IsChecked = StatusFilter == InstalledStatusFilter.On;
         foreach (var item in new[] { StatusAll, StatusOn, StatusOff, StatusHidden }) item.IsChecked = (string)item.Tag == StatusFilter.ToString();
         foreach (var item in new[] { SourceAll, SourceLocal, SourceWorkshop, SourceMissing }) item.IsChecked = (string)item.Tag == SourceFilter.ToString();
         var labels = new List<string>();
-        if (StatusFilter != InstalledStatusFilter.All) labels.Add(StatusFilter.ToString());
-        if (SourceFilter != InstalledSourceFilter.All) labels.Add(SourceFilter == InstalledSourceFilter.Local ? "Local" : SourceFilter.ToString());
-        if (profileFilter is not null) labels.Add($"Profile: {profileFilter.Name}");
+        if (StatusFilter != InstalledStatusFilter.All) labels.Add(AppLanguage.Text(StatusFilter.ToString()));
+        if (SourceFilter != InstalledSourceFilter.All) labels.Add(AppLanguage.Text(SourceFilter == InstalledSourceFilter.Local ? "Local" : SourceFilter.ToString()));
+        if (profileFilter is not null) labels.Add($"{AppLanguage.Text("Profile")}: {profileFilter.Name}");
         ClearProfileFilterMenu.Visibility = profileFilter is null ? Visibility.Collapsed : Visibility.Visible;
         ClearProfileFilterMenu.ToolTip = profileFilter?.Name;
 
-        var summary = labels.Count == 0 ? "Filters" : "Filters: " + string.Join(" · ", labels);
-        FiltersLabel.Text = query.Length > 0 ? "Filters paused for search" : summary;
-        FiltersButton.ToolTip = labels.Count == 0 ? "Filter this view by status, source, or saved profile." : summary;
+        var filters = AppLanguage.Text("Filters");
+        var summary = labels.Count == 0 ? filters : filters + ": " + string.Join(" · ", labels);
+        FiltersLabel.Text = query.Length > 0 ? AppLanguage.Text("Filters paused for search") : summary;
+        FiltersButton.ToolTip = labels.Count == 0 ? AppLanguage.Text("Filter this view by status, source, or saved profile.") : summary;
     }
 
     void ApplyFilter()
@@ -295,14 +305,14 @@ public partial class InstalledView : UserControl
         if (DataContext is not Flotilla.Library || searchDelay.IsEnabled || drag is not null) return;
         var text = query;
         Hint.Text = Filtering
-            ? text.Length > 0 ? $"{Order.Items.Count} matches across all installed mods. Filters are paused."
-                : $"{Order.Items.Count} of {Library.Installed.Count} mods shown. Filters only change this view."
-            : Library.Installed.Count > 1 ? "Loads top to bottom. The lower mod wins when two change the same thing." : "";
+            ? text.Length > 0 ? string.Format(AppLanguage.Text("{0} matches across all installed mods. Filters are paused."), Order.Items.Count)
+                : string.Format(AppLanguage.Text("{0} of {1} mods shown. Filters only change this view."), Order.Items.Count, Library.Installed.Count)
+            : Library.Installed.Count > 1 ? AppLanguage.Text("Loads top to bottom. The lower mod wins when two change the same thing.") : "";
 
         var none = Order.Items.Count == 0 && Library.Installed.Count > 0;
-        NoMatchTitle.Text = Themes.Heading(text.Length > 0 ? $"No installed mod matches “{text}”" : "No mods match these filters");
-        NoMatchText.Text = text.Length > 0 ? "Search checks every installed mod. Try another name or ID, or clear the search."
-            : "Choose Filters > Show all mods to clear filters.";
+        NoMatchTitle.Text = Themes.Heading(text.Length > 0 ? string.Format(AppLanguage.Text("No installed mod matches “{0}”"), text) : AppLanguage.Text("No mods match these filters"));
+        NoMatchText.Text = text.Length > 0 ? AppLanguage.Text("Search checks every installed mod. Try another name or ID, or clear the search.")
+            : AppLanguage.Text("Choose Filters > Show all mods to clear filters.");
         NoMatch.Visibility = none ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -334,7 +344,7 @@ public partial class InstalledView : UserControl
     async void OnDeleteAll(object sender, RoutedEventArgs e)
     {
         if (Library.Busy) { Library.Status.Warn("Wait for the current mod operation to finish."); return; }
-        if (Library.GameIsRunning()) { Library.Status.Warn("Close UBOAT and its launcher before deleting mods."); return; }
+        if (Library.GameIsRunning()) { Library.Status.Warn(AppLanguage.Text("Close UBOAT and its launcher before removing mods.")); return; }
         var targets = Library.Installed.Select(m => m.Folder).ToList();
         if (targets.Count == 0) { Library.Status.Say("There are no mods to delete."); return; }
         var steam = targets.Count(m => m.Source == ModSource.Steam);
@@ -431,7 +441,6 @@ public partial class InstalledView : UserControl
 
     void OnReviewUnresolved(object sender, RoutedEventArgs e) => Library.ReviewUnresolvedImports();
 
-    void OnCopyRegularProfiles(object sender, RoutedEventArgs e) => Library.CopyRegularProfiles();
 
     async void OnRepairWorkshop(object sender, RoutedEventArgs e)
     {
@@ -519,10 +528,10 @@ public partial class InstalledView : UserControl
         if (mod.Source == ModSource.Steam)
         {
             if (Library.Busy) { Library.Status.Warn("Wait for the current mod operation to finish."); return; }
-            if (Library.GameIsRunning()) { Library.Status.Warn("Close UBOAT and its launcher before uninstalling mods."); return; }
+            if (Library.GameIsRunning()) { Library.Status.Warn(AppLanguage.Text("Close UBOAT and its launcher before removing mods.")); return; }
             if (MessageBox.Show(Window.GetWindow(this),
-                $"Unsubscribe from {mod.Name}? Steam will remove its Workshop files. You may need access to subscribe again if it's private or unlisted.",
-                "Uninstall Workshop mod", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK)
+                string.Format(AppLanguage.Text("Unsubscribe from {0}? Steam will remove its Workshop files. You may need access to subscribe again if it's private or unlisted."), mod.Name),
+                AppLanguage.Text("Uninstall Workshop mod"), MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK)
                 await Library.RemoveWorkshopAsync(mod);
             return;
         }

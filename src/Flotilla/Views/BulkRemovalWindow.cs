@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.IO;
 using Flotilla.Mods;
+using Flotilla.UI;
 
 namespace Flotilla.Views;
 
@@ -44,8 +45,8 @@ public sealed class BulkRemovalWindow : Window
         Grid.SetRow(buttons, 1);
         var open = new Button
         {
-            Content = "Open local mods folder", MinHeight = 32, Padding = new Thickness(12, 4, 12, 4),
-            Margin = new Thickness(0, 0, 12, 6), ToolTip = "Opens your configured UBOAT Mods folder. No files are removed."
+            Content = UI.AppLanguage.Text("Open local mods folder"), MinHeight = 32, Padding = new Thickness(12, 4, 12, 4),
+            Margin = new Thickness(0, 0, 12, 6), ToolTip = AppLanguage.Text("Opens your configured UBOAT Mods folder. No files are removed.")
         };
         open.Click += (_, _) =>
         {
@@ -56,7 +57,7 @@ public sealed class BulkRemovalWindow : Window
         buttons.Children.Add(open);
         var cancel = new Button
         {
-            Content = confirmation ? "Cancel — keep everything" : "Close", IsCancel = true, IsDefault = true,
+            Content = confirmation ? UI.AppLanguage.Text("Cancel") : UI.AppLanguage.Text("Close"), IsCancel = true, IsDefault = true,
             MinHeight = 32, Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 0, 6)
         };
         cancel.Click += (_, _) => DialogResult = false;

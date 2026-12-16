@@ -22,36 +22,36 @@ public partial class MainWindow : Window
         new("IconSonar", "Welcome to Flotilla",
             "Flotilla finds, installs and organises your UBOAT mods. It also helps you copy profiles, match a friend's setup and keep downloads in the right place. Take a quick look around, or bring this tour back later with F1.",
             [
-                "This release uses your existing settings and profiles from the earlier test builds. It shares the game's mod files and active setup with Harry149's original app, so make changes in one app at a time.",
+                "Flotilla uses the original app's settings and profiles and brings over data from earlier Import Test builds. Close old copies before opening this one.",
                 "Switching mods or applying a profile saves the changes straight away. Play UBOAT starts the game; it isn't an Apply button.",
                 "Close UBOAT and its launcher before changing mods. Flotilla reminds you if you forget.",
             ]),
         new("IconBrowse", "Find mods in Browse",
             "Browse helps you find mods on the UBOAT Workshop. Some unlisted mods won't appear here, but a shared list can still identify them.",
             [
-                "Search by name or tag with Ctrl+F, and sort by popular, recently updated, newest or name.",
+                "Search by name or tag with Ctrl+F. Click × beside search to clear the text and keep your filters and sort order.",
                 "Hover a mod and press the star to save it. The Favourites filter finds them again, and Hide installed shows only what you don't have.",
                 "A percentage on a card shows the share of player reports saying it works on your UBOAT version. It's community feedback, not a guarantee.",
             ]),
         new("IconBox", "Every mod has a page",
             "Click a mod to open its page, then press Install. In Settings, choose whether Steam or Flotilla handles the download.",
             [
-                "Needs these mods lists known requirements. When automatic requirement installs are on, Flotilla tries to install them and put them first.",
+                "Needs these mods lists known requirements. When automatic requirement installs are on, Flotilla tries to install them and put them first. Click a credited creator's name to browse their work.",
                 "Install Workshop mods as Steam subscriptions is on by default in this build. Keep Steam open and signed in; Steam uses its Workshop library, even on another drive.",
                 "Turn that setting off for new Flotilla local downloads. Switching either way doesn't convert mods already installed. Some mods still need an account that owns UBOAT or a DLC.",
             ]),
         new("IconInstalled", "Manage them in Installed",
             "Installed shows mods found in your configured Mods folder and Steam Workshop libraries. Mods without their files can also appear as missing.",
             [
-                "Each row has Hidden, Off and On. Black Hidden disables it and hides it from the launcher. Grey Off keeps it listed without loading. Teal On makes it visible and loads it.",
-                "Drag the dots to change the load order, or click a mod's number, type its new position, and press Enter. The number refers to the full list, even when filtered.",
+                "The gold ring marks the selected state. Hidden disables a mod and hides it from the launcher. Off keeps it listed without loading. On makes it visible and loads it.",
+                "Drag the dots even while filtered, or click a mod's number, enter a new position, and press Enter. Positions refer to the full load order.",
                 "Double-click a mod to open its page. Right-click it for its folder, its Workshop page, settings and other available actions.",
-                "The trash button asks before unsubscribing from a Steam Workshop mod. Steam removes its files after you confirm.",
+                "The trash button asks before unsubscribing a Workshop mod. Steam removes its files. View on the Workshop opens its page.",
             ], Page: "installed"),
         new("IconGear", "Warnings, fixes and settings",
             "Flotilla keeps an eye on your mods so you don't have to.",
             [
-                "A yellow note flags a requirement, duplicate enabled copies or a different game version. Fix appears for supported repairs; it can't make an outdated mod compatible.",
+                "A yellow note can flag a requirement, duplicate enabled copies, or a different game version. With UBOAT Expanded, Flotilla checks the base UBOAT release when it can verify it.",
                 "With game-log checking on, a red note shows an error linked to that mod. It doesn't prove the mod caused every problem in your game.",
                 "A gear appears when Flotilla finds settings it can read. It opens supported options as switches and boxes; not every mod setting can be edited here.",
             ], Page: "installed"),
@@ -59,24 +59,24 @@ public partial class MainWindow : Window
             "Keep the full list, or use the toggle and Filters to narrow it down. These controls only change what you see.",
             [
                 "Hide switched-off mods shows the mods that are on. Filters lets you choose All, On, Off or Hidden, then Local files, Workshop or Missing files. Off means the middle position, not Hidden.",
-                "Combine them to see, for example, only switched-off local mods. Local files includes older Flotilla downloads.",
-                "Search checks every installed mod by name or ID, pausing your filters. Click × beside search to resume your filters, or choose Show all mods to clear them.",
+                "Filters also names the active profile. Clear profile filter removes just that filter. Show all mods clears every filter.",
+                "Search checks every installed mod by name or ID, pausing your filters. Click × beside search to resume your filters.",
             ], Page: "installed"),
         new("IconLayers", "Save setups as profiles",
             "A profile remembers which mods are on and their order, so you can keep one setup for a full overhaul and another for a lighter game.",
             [
                 "Turn on the mods you want, then press + next to Profiles in the sidebar.",
                 "Click a profile to preview its mod list. Nothing changes until you press Switch to this profile. Switching saves straight away and tries to install any missing mods.",
-                "Right-click a profile and choose View Profile to see the saved order, or Filter by these mods to narrow the Installed list without switching profiles.",
+                "Right-click a profile and choose View Profile to see its load order and missing mods. Filter by these mods narrows Installed without switching profiles.",
                 "Save your setup before joining a friend, then switch back afterward. The profile's mods turn on and become visible in order; the others turn off and stay installed. Profiles save the enabled list, not a full Hidden/Off snapshot.",
                 "A profile saves the enabled list, not a copy of every mod's files. Right-click it to share, update, rename, reorder or delete it.",
             ], Page: "installed"),
         new("IconLayers", "Your existing profiles come along",
-            "Each time this version starts, it checks regular Flotilla's profiles and adds new or changed copies to its own collection.",
+            "Flotilla uses the original app's profile folder and copies in profiles from earlier Import Test builds once.",
             [
-                "Your originals and changes made here are kept. Unchanged profiles aren't copied twice; a name conflict gets a separate copy.",
-                "Deleting a copied profile here doesn't delete the original, so it can return on the next start. Copying profiles never switches your active setup.",
-                "Installed > More > Copy profiles from regular Flotilla checks again without restarting the app.",
+                "Profiles with the same name and same load order appear once. If the load orders differ, each profile gets its own copy.",
+                "The older Import Test folder stays in place. Copying profiles leaves your active setup alone.",
+                "Existing settings from the original app take precedence where the two copies differ.",
             ], Page: "installed"),
         new("IconInstalled", "Hide without uninstalling",
             "Hidden keeps the mod's files and Steam subscription. It stays in Flotilla so you can find it with the Hidden filter and choose Off or On to bring it back.",
@@ -129,22 +129,22 @@ public partial class MainWindow : Window
                 "Right-click shows Roll back to the previous version only when this app has a backup record for that local download. Steam subscriptions and manual local mods don't have it.",
                 "Rollback tries to restore saved local files. If only a version record was saved, it attempts an older download, which may fail. It doesn't roll back the published Workshop item.",
                 "Flotilla doesn't intercept or back up Steam subscription updates. Keeping it open doesn't change that, and a share code can't give a friend your backup.",
-                "This release keeps its own backups outside the Mods folder. Backups from Harry149's app aren't copied here. A backup record alone isn't proof that a restore will succeed.",
+                "Backups live outside the Mods folder. Flotilla keeps existing backups and copies over older Import Test backups where there is no existing copy.",
             ], Page: "installed"),
         new("IconUpdate", "Staying up to date",
             "Flotilla checks the Workshop every time it starts.",
             [
                 "A dot next to Installed means updates are ready. Update all gets them in one go.",
                 "When update notes are available, pressing Update on a Flotilla download shows them before proceeding.",
-                "Steam keeps subscribed mods up to date. Get new versions of this app from Landomatic's Flotilla repository.",
+                "Steam updates subscribed mods. In Settings, choose Check now to find a new app release from Landomatic's Flotilla repository.",
             ], Page: "installed"),
         new("IconGear", "Make it yours in Settings",
             "Settings holds the switches for everything Flotilla does in the background.",
             [
                 "The cache option checks for changed mods when you press Play UBOAT. Switching a profile saves its list without running that launch-time cache check.",
                 "Install the mods a mod needs, warn about mods made for another UBOAT version, and check the game log after you play.",
-                "Data folder points to UBOAT's user data, usually on C:. Leave it there if that's where your game keeps it; it isn't the Steam Workshop download folder.",
-                "Count me as a sailor is available in Settings. When enabled, it sends a random installation ID and this build's version to Flotilla's server every four minutes while open. Automatic error reports and app updates are disabled.",
+                "Data folder is UBOAT's user data location. In Installed > More, Open local mods folder and Open Workshop Folder go to the game's local and Steam mod folders.",
+                "Count me as a sailor is available in Settings. When enabled, it sends a random installation ID and this build's version to Flotilla's server every four minutes while open. Automatic error reports are disabled. The app update check has its own setting.",
             ], Page: "settings"),
         new("IconPlay", "Ready to dive",
             "Press Play UBOAT in the sidebar to start the game through Steam with your mods.",
@@ -175,6 +175,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         Title = $"Flotilla {Updater.Current}";
+        LanguageCode.Text = AppLanguage.Current.Code.Split('-')[0].ToUpperInvariant();
         DataContext = library;
         RestorePlacement();
 
@@ -228,7 +229,14 @@ public partial class MainWindow : Window
         {
             var args = Environment.GetCommandLineArgs();
             if (args.FirstOrDefault(a => a.StartsWith("--tab=")) is { } tab) TabFor(tab[6..]).IsChecked = true;
-            if (args.Contains(Updater.Updated)) library.Status.Say($"Updated to {Updater.Current}.");
+            if (args.Contains(Updater.Updated))
+                library.Status.Say(string.Format(AppLanguage.Text("Updated to Flotilla {0}."), Updater.Current));
+            if (Updater.ShouldShowLegacyNotice(args, settings.LegacyUpgradeNoticeSeen, Environment.ProcessPath))
+            {
+                new Views.LegacyUpgradeNoticeWindow { Owner = this }.ShowDialog();
+                settings.LegacyUpgradeNoticeSeen = true;
+                settings.Save();
+            }
             if (!settings.TutorialSeen) ShowTour(0);
             _ = WatchForUpdatesAsync();
             _ = ShowDownloadsAsync();
@@ -311,9 +319,9 @@ public partial class MainWindow : Window
     }
 
     void UpdateSearchHint() =>
-        SearchBox.Tag = InstalledTab.IsChecked == true ? "Search installed mods"
-            : library.Tiles.Count > 0 ? $"Search {library.Tiles.Count:N0} mods"
-            : "Search mods";
+        SearchBox.Tag = InstalledTab.IsChecked == true ? AppLanguage.Text("Search installed mods")
+            : AppLanguage.Current.Code == "en" && library.Tiles.Count > 0 ? $"Search {library.Tiles.Count:N0} mods"
+            : AppLanguage.Text("Search mods");
 
     void OnSearch(object sender, TextChangedEventArgs e)
     {
@@ -449,6 +457,37 @@ public partial class MainWindow : Window
 
     void OnDismissToast(object sender, RoutedEventArgs e) => library.Status.Dismiss();
 
+    void OnLanguage(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu { PlacementTarget = LanguageButton, Placement = PlacementMode.Bottom };
+        foreach (var choice in AppLanguage.Languages)
+        {
+            var item = new MenuItem { Header = choice.Name, IsCheckable = true, IsChecked = choice.Code == AppLanguage.Current.Code };
+            item.Click += (_, _) =>
+            {
+                AppLanguage.Current.Select(choice.Code);
+                settings.Language = choice.Code;
+                settings.Save();
+                LanguageCode.Text = choice.Code.Split('-')[0].ToUpperInvariant();
+                UpdateSearchHint();
+                InstalledPage.RefreshLanguage();
+                SettingsPage.RefreshLanguage();
+                CreditsPage.RefreshLanguage();
+                Browse.RefreshLanguage();
+                Details.RefreshLanguage();
+                ShowSailors(sailorCount);
+                if (Library.Resting) OnRestingChanged();
+                Downloads.ToolTip = AppLanguage.Text(downloadsTip);
+                var installedTiles = library.Installed.Select(mod => mod.Tile).OfType<ModTile>();
+                foreach (var tile in library.Tiles.Concat(installedTiles).Append(open).OfType<ModTile>().Distinct())
+                    tile.RefreshLanguage();
+            };
+            menu.Items.Add(item);
+        }
+        LanguageButton.ContextMenu = menu;
+        menu.IsOpen = true;
+    }
+
     void OnHelp(object sender, RoutedEventArgs e) => ShowTour(0);
 
     void ShowTour(int step)
@@ -457,13 +496,13 @@ public partial class MainWindow : Window
         var page = Tour[tourStep];
 
         TutorialIcon.Data = (Geometry)FindResource(page.Icon);
-        TutorialStep.Text = $"Step {tourStep + 1} of {Tour.Length}";
-        TutorialTitle.Text = Themes.Heading(page.Title);
-        TutorialBody.Text = page.Body;
-        TutorialTips.ItemsSource = page.Tips;
+        TutorialStep.Text = string.Format(AppLanguage.Text("Step {0} of {1}"), tourStep + 1, Tour.Length);
+        TutorialTitle.Text = Themes.Heading(AppLanguage.Text(page.Title));
+        TutorialBody.Text = AppLanguage.Text(page.Body);
+        TutorialTips.ItemsSource = page.Tips.Select(AppLanguage.Text).ToArray();
         TutorialDots.ItemsSource = Enumerable.Range(0, Tour.Length).Select(i => i == tourStep).ToList();
         TutorialBack.Visibility = tourStep > 0 ? Visibility.Visible : Visibility.Collapsed;
-        TutorialNext.Content = tourStep == Tour.Length - 1 ? "Let's go" : "Next";
+        TutorialNext.Content = AppLanguage.Text(tourStep == Tour.Length - 1 ? "Done" : "Next");
 
         TabFor(page.Page).IsChecked = true;
         CloseMod();
@@ -515,12 +554,12 @@ public partial class MainWindow : Window
         dialog = new TaskCompletionSource<string?>();
         validate = check;
 
-        DialogTitle.Text = Themes.Heading(title);
-        DialogText.Text = text;
+        DialogTitle.Text = Themes.Heading(AppLanguage.Text(title));
+        DialogText.Text = AppLanguage.Text(text);
         DialogScroll.ScrollToTop();
         DialogHint.Text = "";
-        DialogConfirm.Content = confirm;
-        DialogCancel.Content = cancel;
+        DialogConfirm.Content = AppLanguage.Text(confirm);
+        DialogCancel.Content = AppLanguage.Text(cancel);
         DialogConfirm.Style = (Style)FindResource(danger ? "DangerButton" : "Primary");
         DialogInput.Visibility = input is null ? Visibility.Collapsed : Visibility.Visible;
         DialogInput.Text = input ?? "";
@@ -650,13 +689,15 @@ public partial class MainWindow : Window
         if (await library.BestOrderAsync() is not { } found) return;
         if (found.Moves == 0)
         {
-            library.Status.Say("Your load order already looks right. Nothing needs to move.");
+            library.Status.Say(AppLanguage.Text("Your load order already looks right. Nothing needs to move."));
             return;
         }
 
         plan = found;
-        OrderSummary.Text = (found.Moves == 1 ? "1 mod moves." : $"{found.Moves} mods move.")
-            + " Only mods that are switched on are sorted. Nothing changes until you press Use this order, and your current order stays in History.";
+        OrderSummary.Text = (found.Moves == 1 ? AppLanguage.Text("1 mod moves.")
+            : string.Format(AppLanguage.Text("{0} mods move."), found.Moves)) + " "
+            + string.Format(AppLanguage.Text("Only enabled mods are sorted. Select “{0}” to apply the changes. Your previous order is kept in History."),
+                AppLanguage.Text("Use this order"));
         OrderRows.ItemsSource = found.Rows;
         Reveal(OrderLayer, true);
     }
@@ -855,7 +896,7 @@ public partial class MainWindow : Window
         if (Sailors.Enabled) _ = SailAsync();
         await Task.CompletedTask;
         DownloadsText.Text = $"FLOTILLA {Updater.Current}";
-        Downloads.ToolTip = "Flotilla by Landomatic, based on Harry149's original app. Installs and imports update your Steam subscriptions and UBOAT load list.";
+        Downloads.ToolTip = AppLanguage.Text(downloadsTip);
         Downloads.Visibility = Visibility.Visible;
     }
 
@@ -887,19 +928,25 @@ public partial class MainWindow : Window
     {
         if (count is not > 0) return;
 
-        awake = ((Geometry)FindResource("IconUsers"), count == 1 ? "Flotilla is assisting 1 sailor" : $"Flotilla is assisting {count:N0} sailors",
+        sailorCount = count;
+        var label = count == 1 ? AppLanguage.Text("Flotilla is assisting 1 sailor")
+            : string.Format(AppLanguage.Text("Flotilla is assisting {0:N0} sailors"), count);
+        awake = ((Geometry)FindResource("IconUsers"), label,
             "People with Flotilla open right now. You can stop being counted in Settings.");
         if (!Library.Resting) ShowTopBar(awake.Value);
     }
 
     // What the top bar shows when UBOAT isn't running, kept aside while Flotilla rests.
-    (Geometry Icon, string Text, object Tip)? awake;
+    (Geometry Icon, string Text, string Tip)? awake;
+    long? sailorCount;
+    string downloadsTip = "Flotilla by Landomatic, based on Harry149's original app. Installs and imports update your Steam subscriptions and UBOAT load list.";
 
-    void ShowTopBar((Geometry Icon, string Text, object Tip) shown)
+    void ShowTopBar((Geometry Icon, string Text, string Tip) shown)
     {
         DownloadsIcon.Data = shown.Icon;
         DownloadsText.Text = shown.Text;
-        Downloads.ToolTip = shown.Tip;
+        downloadsTip = shown.Tip;
+        Downloads.ToolTip = AppLanguage.Text(downloadsTip);
         Downloads.Visibility = Visibility.Visible;
     }
 
@@ -907,8 +954,8 @@ public partial class MainWindow : Window
     {
         if (Library.Resting)
         {
-            if (Downloads.Visibility == Visibility.Visible) awake ??= (DownloadsIcon.Data, DownloadsText.Text, Downloads.ToolTip);
-            ShowTopBar(((Geometry)FindResource("IconSonar"), "Flotilla is resting while you play",
+            if (Downloads.Visibility == Visibility.Visible) awake ??= (DownloadsIcon.Data, DownloadsText.Text, downloadsTip);
+            ShowTopBar(((Geometry)FindResource("IconSonar"), AppLanguage.Text("Flotilla is resting while you play"),
                 "Flotilla pauses its own background work while UBOAT runs. Change this in Settings."));
         }
         else if (awake is { } shown) ShowTopBar(shown);
@@ -937,11 +984,6 @@ public partial class MainWindow : Window
 
     async Task CheckForUpdateAsync(bool manual = false)
     {
-        if (Updater.IndependentBuild)
-        {
-            if (manual) library.Status.Say("Download new versions manually from Landomatic's Flotilla repository.");
-            return;
-        }
         if (preparing) return;
 
         Update? found;
@@ -951,14 +993,14 @@ public partial class MainWindow : Window
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException)
         {
-            if (manual) library.Status.Warn($"Couldn't check for updates: {e.Message}");
+            if (manual) library.Status.Warn(string.Format(AppLanguage.Text("Couldn't check for updates: {0}"), e.Message));
             return;
         }
 
         if (found is null)
         {
             Updater.CleanUpDownload();
-            if (manual) library.Status.Say($"You have the latest Flotilla, {Updater.Current}.");
+            if (manual) library.Status.Say(string.Format(AppLanguage.Text("You have the latest Flotilla, {0}."), Updater.Current));
             return;
         }
         if (!manual && found.Version == handled) return;
@@ -970,12 +1012,12 @@ public partial class MainWindow : Window
             {
                 await updater.DownloadAsync(found, new Progress<double>(p =>
                 {
-                    if (manual) library.Status.Work("Updating Flotilla", $"Downloading {found.Version}, {p * 100:0}%", p);
+                    if (manual) ReportUpdateProgress(found.Version, p);
                 }));
             }
             catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException or UnauthorizedAccessException)
             {
-                if (manual) library.Status.Warn($"Couldn't download Flotilla {found.Version}: {e.Message}");
+                if (manual) library.Status.Warn(string.Format(AppLanguage.Text("Couldn't download Flotilla {0}: {1}"), found.Version, e.Message));
             }
             finally
             {
@@ -985,8 +1027,24 @@ public partial class MainWindow : Window
         }
 
         update = found;
-        if (manual && Library.GameIsRunning()) library.Status.Say($"Flotilla {found.Version} is ready. It offers the update once UBOAT closes.");
+        if (manual && Library.GameIsRunning())
+            library.Status.Say(string.Format(AppLanguage.Text("Flotilla {0} is ready. The update will be offered after you close UBOAT."), found.Version));
         OfferUpdate();
+    }
+
+    void ReportUpdateProgress(string version, double progress) =>
+        library.Status.Work(AppLanguage.Text("Updating Flotilla"),
+            string.Format(AppLanguage.Text("Downloading {0}, {1:0}%"), version, progress * 100), progress);
+
+    internal static (string Title, string Body) UpdatePrompt(Update offer, string current, bool canReplace)
+    {
+        var (notes, englishFallback) = offer.PopupNotes(AppLanguage.Current.Code);
+        var body = string.Format(AppLanguage.Text("You have version {0}."), current) + " "
+            + AppLanguage.Text(canReplace
+                ? "Flotilla will reopen where you left it after the update."
+                : "This copy needs a manual update. Open the download page to get it.");
+        if (notes.Length > 0) body += $"\n\n{AppLanguage.Text(englishFallback ? "What's new (English)" : "What's new")}\n{notes}";
+        return (string.Format(AppLanguage.Text("Flotilla {0} is available"), offer.Version), body);
     }
 
     async void OfferUpdate()
@@ -995,14 +1053,12 @@ public partial class MainWindow : Window
         update = null;
         handled = offer.Version;
 
-        var notes = offer.Notes.Length > 420 ? offer.Notes[..420].TrimEnd() + "…" : offer.Notes;
-        var text = $"You have {Updater.Current}. {(Updater.CanReplaceItself ? "Updating takes a moment, and Flotilla reopens where you left it." : "This copy can't update itself, so the download page opens.")}";
-        if (notes.Length > 0) text += $"\n\nWhat's new:\n{notes}";
-
-        var answer = await Ask($"Flotilla {offer.Version} is out", text, "Update now", cancel: "Not now");
+        var canReplace = Updater.CanReplaceItself;
+        var (title, body) = UpdatePrompt(offer, Updater.Current, canReplace);
+        var answer = await Ask(title, body, canReplace ? "Update now" : "Open download page", cancel: "Not now");
         if (answer is null) return;
 
-        if (!Updater.CanReplaceItself)
+        if (!canReplace)
         {
             Shell.Open(offer.Page);
             return;
@@ -1012,12 +1068,12 @@ public partial class MainWindow : Window
         {
             if (library.Busy)
             {
-                library.Status.Say("Flotilla updates as soon as your mods finish installing.");
+                library.Status.Say(AppLanguage.Text("Flotilla will update after your mods finish installing."));
                 while (library.Busy) await Task.Delay(500);
             }
 
             var downloaded = await updater.DownloadAsync(offer, new Progress<double>(p =>
-                library.Status.Work("Updating Flotilla", $"Downloading {offer.Version}, {p * 100:0}%", p)));
+                ReportUpdateProgress(offer.Version, p)));
             SavePlacement();
             closeConfirmed = true;
             handingOver = true;
@@ -1027,7 +1083,7 @@ public partial class MainWindow : Window
         {
             closeConfirmed = handingOver = false;
             library.Status.Idle();
-            library.Status.Warn($"Couldn't update Flotilla: {e.Message} You can download it from the releases page instead.");
+            library.Status.Warn(string.Format(AppLanguage.Text("Couldn't update Flotilla: {0} You can download it from the releases page."), e.Message));
             Shell.Open(offer.Page);
         }
     }
@@ -1136,9 +1192,11 @@ public partial class MainWindow : Window
             var installed = resolved is null ? null : library.Installed.FirstOrDefault(m => m.Key.Equals(resolved, StringComparison.OrdinalIgnoreCase));
             var saved = item.Profile.RequestedSetup?.FirstOrDefault(m => m.Key.Equals(key, StringComparison.OrdinalIgnoreCase)
                 || ("steam:" + m.Key).Equals(key, StringComparison.OrdinalIgnoreCase));
-            return new Views.ProfilePreviewRow(index + 1, installed?.Name ?? saved?.Name ?? key, key,
+            var workshopId = saved?.WorkshopId ?? Mods.ModFolder.Missing(key).WorkshopId;
+            var knownTitle = workshopId is { } id ? library.Tiles.FirstOrDefault(tile => tile.Id == id)?.Title : null;
+            return new Views.ProfilePreviewRow(index + 1, installed?.Name ?? saved?.Name ?? knownTitle ?? key, key,
                 installed is not null, installed?.Activation.ToString() ?? "—",
-                installed?.Folder.Manifest?.Version ?? "Unknown");
+                installed is null ? "—" : installed.Folder.Manifest?.Version ?? AppLanguage.Text("Unknown"));
         }).ToList();
         new Views.ProfilePreviewWindow(item.Name, rows, () => library.ApplyProfile(item)) { Owner = this }.Show();
     }
@@ -1166,7 +1224,7 @@ public partial class MainWindow : Window
     {
         if (ProfileOf(sender) is not { } item) return;
 
-        var answer = await Ask($"Delete {item.Name}?", "Only the profile is deleted. Your mods stay installed, and the ones that are on stay on.", "Delete", danger: true);
+        var answer = await Ask(string.Format(AppLanguage.Text("Delete {0}?"), item.Name), "Only the profile is deleted. Your mods stay installed, and the ones that are on stay on.", "Delete", danger: true);
         if (answer is not null)
         {
             library.DeleteProfile(item);

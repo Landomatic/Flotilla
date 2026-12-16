@@ -9,7 +9,7 @@ public partial class CreditsView : UserControl
     public CreditsView()
     {
         InitializeComponent();
-        VersionText.Text = $"Flotilla {Updater.Current} · Original app by Harry149 · Maintained by Landomatic";
+        RefreshLanguage();
         IsVisibleChanged += (_, _) =>
         {
             if (!IsVisible || DataContext is not Library { Settings: var settings }) return;
@@ -20,7 +20,14 @@ public partial class CreditsView : UserControl
         };
     }
 
+    public void RefreshLanguage() => VersionText.Text = string.Format(
+        AppLanguage.Text("Flotilla version {0}"), Updater.Current);
+
     void OnGitHub(object sender, RoutedEventArgs e) => Shell.Open("https://github.com/Harry149");
+
+    void OnFlotillaGitHub(object sender, RoutedEventArgs e) => Shell.Open("https://github.com/Landomatic/Flotilla");
+
+    void OnKoFi(object sender, RoutedEventArgs e) => Shell.Open("https://ko-fi.com/landomatic");
 
     void OnPayPal(object sender, RoutedEventArgs e) => Shell.Open("https://paypal.me/QuinnZoie");
 

@@ -71,28 +71,36 @@ public sealed class InstalledMod(ModFolder folder) : Observable
 
     public string Summary => Issue?.Split('\n')[0] ?? Details;
 
+    internal void RefreshLanguage()
+    {
+        Raise(nameof(Details));
+        Raise(nameof(Summary));
+    }
+
     public string Name => Tile?.Title ?? (Folder.Manifest?.Name is { Length: > 0 } name ? name : Key);
 
     public string Details
     {
         get
         {
-            if (Source == ModSource.Missing) return "Its files are gone. Remove it from the list, or reinstall it.";
-            if (Folder.Manifest is not { } manifest) return "No manifest";
+            if (Source == ModSource.Missing) return AppLanguage.Text("Its files are gone. Remove it from the list, or reinstall it.");
+            if (Folder.Manifest is not { } manifest) return AppLanguage.Text("No manifest");
 
             var parts = new List<string>();
-            if (manifest.Version.Length > 0) parts.Add($"Version {manifest.Version}");
+            if (manifest.Version.Length > 0) parts.Add(string.Format(AppLanguage.Text("Version {0}"), manifest.Version));
             var releases = manifest.GameVersions.Select(v => v.Split(' ')[0]).Distinct().ToList();
-            if (releases.Count > 0) parts.Add($"made for {string.Join(" and ", releases)}");
-            return parts.Count > 0 ? string.Join(", ", parts) : "No version given";
+            if (releases.Count > 0)
+                parts.Add(string.Format(AppLanguage.Text("made for {0}"),
+                    AppLanguage.Current.Code == "en" ? string.Join(" and ", releases) : string.Join(", ", releases)));
+            return parts.Count > 0 ? string.Join(", ", parts) : AppLanguage.Text("No version given");
         }
     }
 
     public string SourceLabel => Source switch
     {
-        ModSource.Steam => "Steam",
+        ModSource.Steam => "Steam mod",
         ModSource.Download => "Flotilla",
-        ModSource.Local => "Local",
+        ModSource.Local => "Local mod",
         _ => "Missing",
     };
 

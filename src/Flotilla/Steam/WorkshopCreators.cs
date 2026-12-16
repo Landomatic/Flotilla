@@ -64,7 +64,9 @@ public sealed class WorkshopCreators(HttpClient http, string cacheFolder)
         CreatorCache? cached = null;
         try { if (File.Exists(file)) cached = JsonSerializer.Deserialize<CreatorCache>(await File.ReadAllTextAsync(file)); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { }
-        if (!fresh && cached is { Creators.Count: > 0 } && DateTime.UtcNow - cached.Checked < TimeSpan.FromDays(1)) return cached.Creators;
+        if (!fresh && cached is { Creators.Count: > 0 }
+            && DateTime.UtcNow - cached.Checked < (cached.Creators.Count == 1 ? TimeSpan.FromMinutes(2) : TimeSpan.FromDays(1)))
+            return cached.Creators;
         if (retryAfter.TryGetValue(mod, out var waitUntil) && waitUntil > DateTimeOffset.UtcNow) return cached?.Creators;
         try
         {

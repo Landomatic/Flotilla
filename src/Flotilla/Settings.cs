@@ -20,6 +20,7 @@ public sealed class Settings
     public bool QuietWhilePlaying { get; set; } = true;
     public bool SyncSteamOrder { get; set; } = true;
     public bool InstallAsSubscriptions { get; set; } = true;
+    public bool LegacyUpgradeNoticeSeen { get; set; }
     public int ModsInstalled { get; set; }
     public int UpdatesApplied { get; set; }
     public int GamesLaunched { get; set; }
@@ -41,8 +42,12 @@ public sealed class Settings
     public InstalledStatusFilter? ModStatusFilter { get; set; }
     public InstalledSourceFilter ModSourceFilter { get; set; }
     public string Theme { get; set; } = "Sonar";
+    public string Language { get; set; } = "en";
     public List<ulong> Favourites { get; set; } = [];
     public Dictionary<string, bool> Votes { get; set; } = [];
+
+    [System.Text.Json.Serialization.JsonExtensionData]
+    public Dictionary<string, JsonElement>? ExtraData { get; set; }
 
     public static Settings Load()
     {

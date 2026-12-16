@@ -13,8 +13,9 @@ public static class LoadOrder
 
     sealed record Rule(int Before, int After, string? BeforeReason, string? AfterReason);
 
-    public static (List<string> Order, Dictionary<string, string> Reasons) Best(IReadOnlyList<OrderMod> mods)
+    public static (List<string> Order, Dictionary<string, string> Reasons) Best(IReadOnlyList<OrderMod> mods, Func<string, string>? translate = null)
     {
+        translate ??= static text => text;
         var rules = new List<Rule>();
         var names = mods.Select(m => BaseName(m.Name)).ToList();
         var byId = new Dictionary<ulong, int>();
@@ -25,20 +26,21 @@ public static class LoadOrder
         {
             foreach (var need in mods[after].Needs)
             {
-                if (byId.TryGetValue(need, out var before) && before != after) rules.Add(new(before, after, $"{names[after]} needs it", null));
+                if (byId.TryGetValue(need, out var before) && before != after)
+                    rules.Add(new(before, after, string.Format(translate("{0} needs it"), names[after]), null));
             }
         }
 
         var described = mods.Select(m => (m.Name, m.Description)).ToList();
         for (var after = 0; after < mods.Count; after++)
             foreach (var before in Bases(described, after))
-                rules.Add(new(before, after, null, $"Made for {names[before]}, so it loads after it"));
+                rules.Add(new(before, after, null, string.Format(translate("Made for {0}, so it loads after it"), names[before])));
 
         for (var after = 0; after < mods.Count; after++)
         {
             if (!mods[after].TextOnly) continue;
             for (var before = 0; before < mods.Count; before++)
-                if (!mods[before].TextOnly) rules.Add(new(before, after, null, "Only changes text, so it loads last"));
+                if (!mods[before].TextOnly) rules.Add(new(before, after, null, translate("Only changes text, so it loads last")));
         }
 
         for (var a = 0; a < mods.Count; a++)
@@ -47,7 +49,9 @@ public static class LoadOrder
             {
                 var shared = mods[a].Sheets.Intersect(mods[b].Sheets, StringComparer.OrdinalIgnoreCase).Where(s => !s.Equals(Locales, StringComparison.OrdinalIgnoreCase)).ToList();
                 if (shared.Count == 0 || mods[a].Sheets.Count <= mods[b].Sheets.Count) continue;
-                rules.Add(new(a, b, $"Changes more data sheets than {names[b]}, so it goes first and {names[b]}'s changes to {Path.GetFileNameWithoutExtension(shared[0])} win", null));
+                rules.Add(new(a, b, string.Format(
+                    translate("Changes more data sheets than {0}, so it goes first and {0}'s changes to {1} win"),
+                    names[b], Path.GetFileNameWithoutExtension(shared[0])), null));
             }
         }
 

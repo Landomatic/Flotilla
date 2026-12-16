@@ -2,6 +2,7 @@ using System.IO;
 using System.Text.Json;
 using Flotilla.Mods;
 using Flotilla.Steam;
+using Flotilla.UI;
 using Microsoft.VisualBasic.FileIO;
 
 namespace Flotilla;
@@ -10,15 +11,15 @@ public sealed partial class Library
 {
     public HashSet<ulong> ManagedDownloadIds()
     {
-        var regular = new SteamCmd(Path.Combine(Path.GetDirectoryName(Paths.RegularProfiles)!, "steamcmd"));
-        return steam.InstalledManifests().Concat(regular.InstalledManifests())
+        var previous = new SteamCmd(Path.Combine(Paths.ImportTestData, "steamcmd"));
+        return steam.InstalledManifests().Concat(previous.InstalledManifests())
             .Where(item => item.Key > 0 && item.Value > 0).Select(item => item.Key).ToHashSet();
     }
 
     public void DisableAllMods()
     {
         if (Busy) { Status.Warn("Wait for the current mod operation to finish."); return; }
-        if (GameIsRunning()) { Status.Warn("Close UBOAT and its launcher before disabling mods."); return; }
+        if (GameIsRunning()) { Status.Warn(AppLanguage.Text("Close UBOAT and its launcher before changing mod states.")); return; }
         foreach (var mod in Installed) mod.Enabled = false;
         if (Save("Disabled all mods")) Status.Say("Disabled all mods. Files and saved profiles were kept.");
     }
@@ -26,7 +27,7 @@ public sealed partial class Library
     public void HideAllMods()
     {
         if (Busy) { Status.Warn("Wait for the current mod operation to finish."); return; }
-        if (GameIsRunning()) { Status.Warn("Close UBOAT and its launcher before hiding mods."); return; }
+        if (GameIsRunning()) { Status.Warn(AppLanguage.Text("Close UBOAT and its launcher before changing mod states.")); return; }
         var targets = Installed.Where(m => m.CanHide).ToList();
         if (targets.Count == 0) { Status.Say("There are no installed mods that can be hidden."); return; }
         var skipped = Installed.Count - targets.Count;
@@ -39,7 +40,7 @@ public sealed partial class Library
     public void TurnOnAllMods()
     {
         if (Busy) { Status.Warn("Wait for the current mod operation to finish."); return; }
-        if (GameIsRunning()) { Status.Warn("Close UBOAT and its launcher before enabling mods."); return; }
+        if (GameIsRunning()) { Status.Warn(AppLanguage.Text("Close UBOAT and its launcher before changing mod states.")); return; }
         var targets = Installed.Where(m => m.CanHide).ToList();
         if (targets.Count == 0) { Status.Say("There are no installed mods that can be turned on."); return; }
         foreach (var mod in targets) mod.Enabled = true;
@@ -50,7 +51,7 @@ public sealed partial class Library
     public async Task<string?> DeleteAllModsAsync(IReadOnlyList<ModFolder> confirmed, IReadOnlySet<ulong> managedDownloads)
     {
         if (Busy) return "Wait for the current mod operation to finish.";
-        if (GameIsRunning()) return "Close UBOAT and its launcher before deleting mods.";
+        if (GameIsRunning()) return AppLanguage.Text("Close UBOAT and its launcher before removing mods.");
         // Reject a stale confirmation if the library changed while the dialog was open.
         var current = Installed.Select(m => m.Folder).ToList();
         if (!confirmed.SequenceEqual(current)) return "The installed list changed. Review Delete all mods again.";

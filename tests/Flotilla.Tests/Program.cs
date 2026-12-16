@@ -18,6 +18,31 @@ void Check(bool ok, string what)
 
 string Show(IEnumerable<(string Key, bool Enabled)> mods) => string.Join(" ", mods.Select(m => m.Enabled ? m.Key : $"({m.Key})"));
 
+Console.WriteLine("Legacy Flotilla upgrade notice");
+Check(Updater.ShouldShowLegacyNotice(["--updated", "--upgraded-from=1.3.3"], false, null),
+    "a bridge can pass through a legacy source version");
+Check(Updater.ShouldShowLegacyNotice(["--updated", "--upgraded-from=1.4"], false, null)
+    && Updater.ShouldShowLegacyNotice(["--updated", "--upgraded-from=1.4.0"], false, null),
+    "1.4 and 1.4.0 are both at the inclusive cutoff");
+Check(!Updater.ShouldShowLegacyNotice(["--updated", "--upgraded-from=1.4.1"], false, null)
+    && !Updater.ShouldShowLegacyNotice(["--updated", "--upgraded-from=1.99.6"], false, null)
+    && !Updater.ShouldShowLegacyNotice(["--updated", "--upgraded-from=0.0"], false, null),
+    "later or unknown source versions do not show the legacy notice");
+Check(!Updater.ShouldShowLegacyNotice(["--updated", "--upgraded-from=1.4"], true, null)
+    && !Updater.ShouldShowLegacyNotice(["--upgraded-from=1.4"], false, null),
+    "preserves the one-time notice and requires the updater launch flag");
+Check(!Updater.ShouldShowLegacyNotice(["--updated"], false, Path.Combine(temp, "Flotilla.exe")),
+    "a missing previous executable does not interrupt startup");
+var previousFlotilla = Path.Combine(temp, "Flotilla.exe");
+File.Copy(typeof(Updater).Assembly.Location, previousFlotilla + ".old");
+Check(Updater.ShouldShowLegacyNotice(["--updated"], false, previousFlotilla),
+    "the updater reads the version from an adjacent .old file");
+Check(!Updater.ShouldShowLegacyNotice(["--updated", "--upgraded-from=1.99.6"], false, previousFlotilla),
+    "a forwarded source version takes precedence over the intermediate file");
+var preservedSubscription = System.Text.Json.JsonSerializer.Deserialize<Settings>("""{"InstallAsSubscriptions":false}""");
+Check(preservedSubscription is { InstallAsSubscriptions: false, LegacyUpgradeNoticeSeen: false },
+    "saved Off and the new notice state deserialize independently");
+
 Console.WriteLine("Base UBOAT version");
 var steamLibrary = Path.Combine(temp, "secondary Steam library");
 var steamapps = Path.Combine(steamLibrary, "steamapps");
@@ -319,6 +344,10 @@ Check(Updater.IsNewer("0.1.3", "0.1.2") && Updater.IsNewer("0.2", "0.1.9") && Up
 Check(Updater.IsNewer("0.1.1b", "0.1.1") && Updater.IsNewer("0.1.2", "0.1.1b") && !Updater.IsNewer("0.1.1b", "0.1.2"), "a lettered hotfix sits between versions");
 Check(!Updater.IsNewer("0.1.2", "0.1.2") && !Updater.IsNewer("0.1.1", "0.1.2") && !Updater.IsNewer("0.1.10", "0.1.10"), "the same or an older version isn't newer");
 Check(Updater.IsNewer("0.1.10", "0.1.9"), "versions compare as numbers, not text");
+Check(Updater.VersionIn("Flotilla v1.99.4.1") == "1.99.4.1"
+    && Updater.IsNewer("1.99.4.1", "1.99.4")
+    && !Updater.IsNewer("1.99.4", "1.99.4.1")
+    && Updater.IsNewer("1.99.5", "1.99.4.1"), "a four-part test build compares correctly against stable versions");
 {
     var old = Path.Combine(temp, "Flotilla.exe.old");
     File.WriteAllText(old, "old exe");
@@ -337,6 +366,25 @@ var release = Updater.Parse("""
        {"name":"Flotilla.exe","size":140067886,"digest":"sha256:cd105244c91c3d8cebe424ef04d736815cdfafe347ee7ab0eb585a78eb725e3a","browser_download_url":"https://x/Flotilla.exe"}]}
     """);
 Check(release is { Version: "0.1.3", Notes: "- Mod authors", Size: 140067886, Download: "https://x/Flotilla.exe", Sha256: "cd105244c91c3d8cebe424ef04d736815cdfafe347ee7ab0eb585a78eb725e3a" }, "reads the latest release and its Flotilla.exe");
+var fullNotes = "Full notes on GitHub. " + new string('a', 500);
+Update? ParsePopup(string body) => Updater.Parse(System.Text.Json.JsonSerializer.Serialize(new
+{
+    tag_name = "v1.99.6",
+    body,
+    assets = new[] { new { name = "Flotilla.exe", size = 100, browser_download_url = "https://example.com/Flotilla.exe" } }
+}));
+var withSummary = ParsePopup(fullNotes + "\r\n\r\n<!-- flotilla-popup\r\n{\"en\":\"Short update.\",\"DE\":\"Kurzes Update.\"}\r\n-->");
+Check(withSummary is not null && withSummary.Notes == fullNotes
+    && withSummary.PopupNotes("de") == ("Kurzes Update.", false)
+    && withSummary.PopupNotes("en") == ("Short update.", false)
+    && withSummary.PopupNotes("fr") == ("Short update.", true), "an appended popup summary preserves full notes and supports the selected language and English fallback");
+Check(ParsePopup(fullNotes)?.PopupNotes("en") is { Text.Length: <= 420 } legacy && legacy.Text.EndsWith('…'),
+    "older releases use a capped excerpt");
+var badSummary = ParsePopup("Full notes.\n<!-- flotilla-popup\nnot JSON\n-->");
+var oversizeSummary = ParsePopup("Full notes.\n<!-- flotilla-popup\n{\"en\":\"Short update.\",\"de\":\"" + new string('a', 421) + "\"}\n-->");
+Check(badSummary?.PopupNotes("en") == ("Full notes.", false)
+    && oversizeSummary?.PopupNotes("de") == ("Short update.", true),
+    "invalid metadata keeps the ordinary notes and oversized summaries use an intact English fallback");
 Check(Updater.Parse("""{"name":"V0.2.0","prerelease":true,"assets":[{"name":"Flotilla.exe","size":1}]}""") is null, "a pre-release isn't offered");
 Check(Updater.Parse("""{"name":"V0.2.0","assets":[{"name":"Other.zip","size":1}]}""") is null, "a release without Flotilla.exe isn't offered");
 Check(Updater.Parse("""{"name":"V0.2.0","assets":[{"name":"Flotilla.exe","size":1}]}""") is { Sha256: null }, "a release without a checksum still works");

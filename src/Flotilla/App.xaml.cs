@@ -22,11 +22,18 @@ public partial class App : Application
 
         DispatcherUnhandledException += OnCrash;
         base.OnStartup(e);
+        try { Mods.UpgradeData.Migrate(Paths.ImportTestData, Paths.AppData); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            MessageBox.Show($"Flotilla could not finish copying Import Test data. It will retry next time.\n\n{ex.Message}",
+                "Flotilla data upgrade", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
         var settings = Settings.Load();
+        Flotilla.UI.AppLanguage.Current.Select(settings.Language);
         Flotilla.UI.Themes.Apply(this, settings.Theme);
         Links.Listen();
         Links.Register();
-        if (!Updater.IndependentBuild && settings.SendErrorReports) _ = ErrorReports.SendPendingAsync();
+        if (ErrorReports.Enabled && settings.SendErrorReports) _ = ErrorReports.SendPendingAsync();
         new MainWindow().Show();
     }
 
