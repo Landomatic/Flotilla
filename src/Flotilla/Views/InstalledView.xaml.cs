@@ -344,7 +344,7 @@ public partial class InstalledView : UserControl
     async void OnDeleteAll(object sender, RoutedEventArgs e)
     {
         if (Library.Busy) { Library.Status.Warn("Wait for the current mod operation to finish."); return; }
-        if (Library.GameIsRunning()) { Library.Status.Warn("Close UBOAT and its launcher before deleting mods."); return; }
+        if (Library.GameIsRunning()) { Library.Status.Warn(AppLanguage.Text("Close UBOAT and its launcher before removing mods.")); return; }
         var targets = Library.Installed.Select(m => m.Folder).ToList();
         if (targets.Count == 0) { Library.Status.Say("There are no mods to delete."); return; }
         var steam = targets.Count(m => m.Source == ModSource.Steam);
@@ -528,7 +528,7 @@ public partial class InstalledView : UserControl
         if (mod.Source == ModSource.Steam)
         {
             if (Library.Busy) { Library.Status.Warn("Wait for the current mod operation to finish."); return; }
-            if (Library.GameIsRunning()) { Library.Status.Warn("Close UBOAT and its launcher before uninstalling mods."); return; }
+            if (Library.GameIsRunning()) { Library.Status.Warn(AppLanguage.Text("Close UBOAT and its launcher before removing mods.")); return; }
             if (MessageBox.Show(Window.GetWindow(this),
                 string.Format(AppLanguage.Text("Unsubscribe from {0}? Steam will remove its Workshop files. You may need access to subscribe again if it's private or unlisted."), mod.Name),
                 AppLanguage.Text("Uninstall Workshop mod"), MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK)

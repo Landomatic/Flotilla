@@ -419,7 +419,7 @@ public sealed partial class Library : Observable
         if (mod.WorkshopId is not { } id) return;
         if (GameIsRunning())
         {
-            Status.Warn("Close UBOAT first. Mods can't be changed while the game or its launcher is open.");
+            Status.Warn(AppLanguage.Text("Close UBOAT and its launcher before changing mods."));
             return;
         }
 
@@ -696,7 +696,7 @@ public sealed partial class Library : Observable
         if (mod is not { Source: ModSource.Download, WorkshopId: { } id } || ReadBackup(id) is not { } backup) return;
         if (GameIsRunning())
         {
-            Status.Warn("Close UBOAT first. Mods can't be changed while the game is open.");
+            Status.Warn(AppLanguage.Text("Close UBOAT and its launcher before changing mods."));
             return;
         }
 
@@ -1045,7 +1045,7 @@ public sealed partial class Library : Observable
     {
         if (GameIsRunning())
         {
-            Status.Warn("Close UBOAT first. Mod changes can't be saved while the game or its launcher is open.");
+            Status.Warn(AppLanguage.Text("Close UBOAT and its launcher before changing mods."));
             Reload();
             return false;
         }
@@ -1116,7 +1116,7 @@ public sealed partial class Library : Observable
     {
         if (mod.Source != ModSource.Steam || !Installed.Contains(mod)) return;
         if (Busy) { Status.Warn("Wait for the current mod operation to finish."); return; }
-        if (GameIsRunning()) { Status.Warn("Close UBOAT and its launcher before uninstalling mods."); return; }
+        if (GameIsRunning()) { Status.Warn(AppLanguage.Text("Close UBOAT and its launcher before removing mods.")); return; }
 
         Importing = true;
         Status.Work("Uninstalling Workshop mod", $"Waiting for Steam to unsubscribe from {mod.Name}");
@@ -1154,7 +1154,7 @@ public sealed partial class Library : Observable
         {
             if (GameIsRunning())
             {
-                Status.Warn($"Close UBOAT first. {mod.Name} can't be removed while the game is open.");
+                Status.Warn(string.Format(AppLanguage.Text("Close UBOAT and its launcher before removing “{0}”."), mod.Name));
                 return;
             }
             try
@@ -1236,7 +1236,7 @@ public sealed partial class Library : Observable
     public async Task RepairActiveWorkshopInstallsAsync()
     {
         if (Importing) return;
-        if (GameIsRunning()) { Status.Warn("Close UBOAT and its launcher before repairing Workshop installs."); return; }
+        if (GameIsRunning()) { Status.Warn(AppLanguage.Text("Close UBOAT and its launcher before changing mods.")); return; }
         var original = modList.Enabled();
         var found = Scan();
         var active = original.Select(key =>
@@ -1269,8 +1269,10 @@ public sealed partial class Library : Observable
                 new PackEntry(f.Target.WorkshopId!.Value.ToString(), 0, f.Target.Name), f.Reason)).ToList());
             return;
         }
-        if (GameIsRunning() || !modList.Enabled().SequenceEqual(original, StringComparer.OrdinalIgnoreCase))
-        { Status.Warn("The game started or the active list changed during repair. Workshop files are ready, but your active list was not changed. Retry after closing the game."); return; }
+        if (GameIsRunning())
+        { Status.Warn(AppLanguage.Text("Close UBOAT and its launcher before changing mods.")); return; }
+        if (!modList.Enabled().SequenceEqual(original, StringComparer.OrdinalIgnoreCase))
+        { Status.Warn("The active list changed during repair. Workshop files are ready, but your active list was not changed. Retry the repair."); return; }
 
         var backup = Path.Combine(Paths.AppData, "repair backups", DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N"));
         try
@@ -1314,7 +1316,7 @@ public sealed partial class Library : Observable
         if (Importing) return false;
         if (GameIsRunning())
         {
-            Status.Warn("Close UBOAT first. Mods can't be changed while the game is open.");
+            Status.Warn(AppLanguage.Text("Close UBOAT and its launcher before changing mods."));
             return false;
         }
 
@@ -1584,7 +1586,7 @@ public sealed partial class Library : Observable
         }
         if (GameIsRunning())
         {
-            Status.Warn("Close UBOAT first. Profiles can't be switched while the game or its launcher is open.");
+            Status.Warn(AppLanguage.Text("Close UBOAT and its launcher before switching profiles."));
             return;
         }
 
