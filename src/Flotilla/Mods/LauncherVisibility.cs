@@ -9,6 +9,12 @@ public sealed record ParkedMod(string Key, ModSource Source, string Original, st
 public sealed record LocalCopyConflict(ParkedMod Entry, string InstalledVersion, string HiddenVersion);
 public sealed record VisibilityRecord(List<string> HiddenSteam, List<ParkedMod> Local);
 
+public sealed class LocalRestoreFolderOccupiedException(string modKey)
+    : IOException($"Can't restore {modKey}: its original folder is occupied. Both copies were kept.")
+{
+    public string ModKey { get; } = modKey;
+}
+
 // Local files are parked outside Mods, never deleted. Steam uses disabled_locally
 // only for Hidden, independently of whether the mod is loaded in modlist.txt.
 public sealed class LauncherVisibility(string mods, string appData)
@@ -117,7 +123,7 @@ public sealed class LauncherVisibility(string mods, string appData)
             {
                 if (Directory.Exists(entry.Parked))
                 {
-                    if (Directory.Exists(entry.Original)) throw new IOException($"Can't restore {folder.Key}: its original folder is occupied. Both copies were kept.");
+                    if (Directory.Exists(entry.Original)) throw new LocalRestoreFolderOccupiedException(folder.Key);
                     ValidateTree(entry.Parked);
                     ValidateParents(Path.GetDirectoryName(entry.Original)!);
                     moves.Add((entry.Parked, entry.Original));

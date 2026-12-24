@@ -44,6 +44,14 @@ public sealed partial class Library
 
     internal static string DisplayCopyVersion(string version) => version.Length > 0 ? version : AppLanguage.Text("No version given");
 
+    internal static string ModListSaveWarning(Exception error)
+    {
+        var reason = error is LocalRestoreFolderOccupiedException occupied
+            ? string.Format(AppLanguage.Text("Can't restore {0}: its original folder is occupied. Both copies were kept."), occupied.ModKey)
+            : error.Message;
+        return string.Format(AppLanguage.Text("Couldn't save UBOAT's mod list: {0}"), reason);
+    }
+
     public void ResolveLocalCopy(InstalledMod mod, bool restoreHidden, ModActivation? requested)
     {
         if (mod.CopyConflict is not { } conflict) return;

@@ -1087,7 +1087,7 @@ public sealed partial class Library : Observable
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            Status.Warn($"Couldn't save UBOAT's mod list: {e.Message}");
+            Status.Warn(ModListSaveWarning(e));
             Reload();
             return false;
         }

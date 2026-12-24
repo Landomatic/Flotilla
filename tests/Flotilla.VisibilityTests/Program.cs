@@ -68,7 +68,11 @@ using (var change = visibility.Begin([new(local, ModActivation.Hidden)], [vdfPat
 parked = visibility.ParkedFolders().Single();
 Directory.CreateDirectory(localPath); File.WriteAllText(Path.Combine(localPath, "Unrelated.txt"), "keep me");
 try { using var blocked = visibility.Begin([new(parked, ModActivation.On)], [vdfPath], false); Check(false, "collision accepted"); }
-catch (IOException) { Check(File.ReadAllText(Path.Combine(localPath, "Unrelated.txt")) == "keep me" && Directory.Exists(parked.Path), "restoration never overwrites a newly occupied original path"); }
+catch (LocalRestoreFolderOccupiedException error)
+{
+    Check(error.ModKey == local.Key && File.ReadAllText(Path.Combine(localPath, "Unrelated.txt")) == "keep me"
+        && Directory.Exists(parked.Path), "the occupied-folder error identifies the mod and keeps both folders");
+}
 var conflictStore = File.ReadAllText(visibility.RecordFile);
 Directory.Move(localPath, Path.Combine(root, "ConflictKept"));
 using (var change = visibility.Begin([new(parked, ModActivation.On)], [vdfPath], false)) { change.Apply(); change.Commit(); }
