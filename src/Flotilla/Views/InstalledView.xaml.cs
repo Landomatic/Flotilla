@@ -435,6 +435,20 @@ public partial class InstalledView : UserControl
         if (ModOf(sender) is { Folder.Path: { } path }) Shell.Open(path);
     }
 
+    void OnRecoveredCopies(object sender, RoutedEventArgs e)
+    {
+        if (ModOf(sender) is not { IsLocalCopy: true } mod) return;
+        IReadOnlyList<RecoveredModCopy> copies;
+        try { copies = Library.RecoveredCopies(mod); }
+        catch (Exception e2) when (e2 is System.IO.IOException or UnauthorizedAccessException)
+        {
+            Library.Status.Warn(string.Format(AppLanguage.Text("Could not read the recovered copies: {0}"), e2.Message));
+            return;
+        }
+        var dialog = new RecoveredCopiesWindow(mod.Name, copies) { Owner = Window.GetWindow(this) };
+        if (dialog.ShowDialog() == true && dialog.SelectedCopy is { } selected) Library.RestoreRecoveredCopy(mod, selected);
+    }
+
     void OnOpenWorkshop(object sender, RoutedEventArgs e)
     {
         if (ModOf(sender) is { WorkshopId: { } id }) Shell.OpenInSteam(id);

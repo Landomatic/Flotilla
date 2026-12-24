@@ -7,6 +7,7 @@ namespace Flotilla.Mods;
 
 public sealed record ParkedMod(string Key, ModSource Source, string Original, string Parked);
 public sealed record LocalCopyConflict(ParkedMod Entry, string InstalledVersion, string HiddenVersion);
+public sealed record RecoveredModCopy(string Path, string Version, DateTime RecoveredUtc);
 public sealed record VisibilityRecord(List<string> HiddenSteam, List<ParkedMod> Local);
 
 public sealed class LocalRestoreFolderOccupiedException(string modKey)
@@ -20,6 +21,7 @@ public sealed class LocalRestoreFolderOccupiedException(string modKey)
 public sealed class LauncherVisibility(string mods, string appData)
 {
     public string HoldingFolder => Path.Combine(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(mods)))!, "Flotilla hidden mods");
+    string RecoveryFolder => Path.Combine(Path.GetDirectoryName(HoldingFolder)!, "Flotilla recovered mods");
     public string RecordFile => Path.Combine(appData, "launcher-visibility.json");
     static readonly StringComparer Keys = StringComparer.OrdinalIgnoreCase;
 
@@ -66,16 +68,86 @@ public sealed class LauncherVisibility(string mods, string appData)
             throw new IOException("The local copies changed. Refresh the Installed list and try again.");
         ValidateTree(entry.Original);
         ValidateTree(entry.Parked);
-        var keptPath = Path.Combine(Path.GetDirectoryName(HoldingFolder)!, "Flotilla recovered mods",
-            Guid.NewGuid().ToString("N"), entry.Key);
+        var keptPath = NewRecoveryPath(entry.Key);
         var moves = new List<(string From, string To)> { (restoreHidden ? entry.Original : entry.Parked, keptPath) };
         if (restoreHidden) moves.Add((entry.Parked, entry.Original));
         record.Local.Remove(entry);
-        using var change = new Change(new(Keys) { [RecordFile] = Encode(record) }, moves, [],
-            Path.Combine(appData, "visibility backups"), false, RecordFile, writeRecordAfterMoves: true);
+        ApplyCopyMoves(moves, record);
+        return keptPath;
+    }
+
+    string NewRecoveryPath(string key) => Path.Combine(RecoveryFolder, Guid.NewGuid().ToString("N"), key);
+
+    public IReadOnlyList<RecoveredModCopy> RecoveredCopies(string key)
+    {
+        var root = new DirectoryInfo(RecoveryFolder);
+        if (!root.Exists) return [];
+        ValidateParents(root.FullName);
+        var copies = new List<RecoveredModCopy>();
+        foreach (var batch in root.EnumerateDirectories())
+        {
+            if (!Guid.TryParseExact(batch.Name, "N", out _) || (batch.Attributes & FileAttributes.ReparsePoint) != 0) continue;
+            var path = Path.Combine(batch.FullName, key);
+            if (DirectChild(path, batch.FullName, key) && ReadRecoveredCopy(path, batch) is { } copy) copies.Add(copy);
+        }
+        return copies.OrderByDescending(copy => copy.RecoveredUtc).ThenBy(copy => copy.Path, Keys).ToList();
+    }
+
+    static RecoveredModCopy? ReadRecoveredCopy(string path, DirectoryInfo batch)
+    {
+        var folder = new DirectoryInfo(path);
+        if (!folder.Exists || (folder.Attributes & FileAttributes.ReparsePoint) != 0
+            || !File.Exists(Path.Combine(path, "Manifest.json"))) return null;
+        // The containing GUID folder is created when Flotilla recovers the copy,
+        // whereas moving the mod folder itself preserves its original timestamps.
+        return new(path, Manifest.Read(path)?.Version ?? "", batch.CreationTimeUtc);
+    }
+
+    public void RestoreRecoveredCopy(ModFolder current, RecoveredModCopy selected)
+    {
+        if (current.Source is not (ModSource.Local or ModSource.Download) || current.Path is null)
+            throw new IOException("Only a local mod folder can be swapped with a recovered copy.");
+        var batch = new DirectoryInfo(Path.GetDirectoryName(selected.Path)!);
+        if (!Guid.TryParseExact(batch.Name, "N", out _) || !DirectChild(batch.FullName, RecoveryFolder, batch.Name)
+            || !DirectChild(selected.Path, batch.FullName, current.Key))
+            throw new IOException("The selected copy is outside this mod's recovery folder.");
+        ValidateParents(batch.FullName);
+        if (ReadRecoveredCopy(selected.Path, batch) != selected)
+            throw new IOException("The recovered copy changed. Open the list again and choose a copy.");
+        ValidateTree(selected.Path);
+
+        var record = Read();
+        var entry = record.Local.FirstOrDefault(item => Keys.Equals(item.Key, current.Key));
+        var original = Path.GetFullPath(Path.Combine(mods, current.Key));
+        var currentPath = Path.GetFullPath(current.Path);
+        var parked = entry is not null && Keys.Equals(currentPath, entry.Parked);
+        if (!DirectChild(original, mods, current.Key) || !parked && !Keys.Equals(currentPath, original)
+            || parked && Directory.Exists(original))
+            throw new IOException("The current mod location changed. Refresh the Installed list and try again.");
+        ValidateTree(currentPath);
+        var moves = new List<(string From, string To)> { (currentPath, NewRecoveryPath(current.Key)) };
+        var recordChanged = false;
+        if (!parked && entry is not null)
+        {
+            if (Directory.Exists(entry.Parked))
+            {
+                ValidateTree(entry.Parked);
+                moves.Add((entry.Parked, NewRecoveryPath(current.Key)));
+            }
+            recordChanged = record.Local.Remove(entry);
+        }
+        moves.Add((selected.Path, currentPath));
+        ApplyCopyMoves(moves, recordChanged ? record : null);
+    }
+
+    void ApplyCopyMoves(List<(string From, string To)> moves, VisibilityRecord? next)
+    {
+        var writes = new Dictionary<string, byte[]>(Keys);
+        if (next is not null) writes.Add(RecordFile, Encode(next));
+        using var change = new Change(writes, moves, [], Path.Combine(appData, "visibility backups"),
+            false, RecordFile, writeRecordAfterMoves: true);
         change.Apply();
         change.Commit();
-        return keptPath;
     }
 
     public HashSet<string> HiddenKeys(IReadOnlyList<string> subscriptionFiles)

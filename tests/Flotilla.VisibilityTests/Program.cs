@@ -105,6 +105,41 @@ foreach (var restoreHidden in new[] { false, true })
 using (var resetSteam = visibility.Begin([new(steam, ModActivation.Off)], [vdfPath], false))
 { resetSteam.Apply(); resetSteam.Commit(); }
 
+var recovered = visibility.RecoveredCopies(local.Key);
+Check(recovered.Count == 2 && recovered.Select(copy => copy.Version).ToHashSet().SetEquals(["1.0", "2.1"])
+    && recovered[0].RecoveredUtc >= recovered[1].RecoveredUtc, "the existing recovery folders are listed by date and version");
+var chosen = recovered.Single(copy => copy.Version == "2.1");
+var untouched = recovered.Single(copy => copy != chosen);
+File.WriteAllText(Path.Combine(localPath, "Manifest.json"), "{\"version\":\"3.0\"}");
+visibility.RestoreRecoveredCopy(local, chosen);
+var afterRecovery = visibility.RecoveredCopies(local.Key);
+Check(Manifest.Read(localPath)?.Version == "2.1" && afterRecovery.Contains(untouched)
+    && afterRecovery.Any(copy => copy.Version == "3.0"),
+    "restoring a selected copy preserves the previous installed copy and every other recovery");
+try { visibility.RestoreRecoveredCopy(local, chosen); Check(false, "a stale recovered entry was accepted"); }
+catch (IOException) { Check(Manifest.Read(localPath)?.Version == "2.1", "a stale choice leaves the installed copy in place"); }
+
+using (var hide = visibility.Begin([new(local, ModActivation.Hidden)], [vdfPath], false))
+{ hide.Apply(); hide.Commit(); }
+var hiddenCurrent = visibility.ParkedFolders().Single();
+visibility.RestoreRecoveredCopy(hiddenCurrent, untouched);
+Check(!Directory.Exists(localPath) && visibility.ParkedFolders().Single().Manifest?.Version == "1.0"
+    && visibility.RecoveredCopies(local.Key).Any(copy => copy.Version == "2.1"),
+    "restoring a copy while a mod is Hidden preserves the Hidden state");
+var returnCopy = visibility.ParkedFolders().Single();
+using (var show = visibility.Begin([new(returnCopy, ModActivation.Off)], [vdfPath], false))
+{ show.Apply(); show.Commit(); }
+using (var hide = visibility.Begin([new(local, ModActivation.Hidden)], [vdfPath], false))
+{ hide.Apply(); hide.Commit(); }
+Directory.CreateDirectory(localPath);
+File.WriteAllText(Path.Combine(localPath, "Manifest.json"), "{\"version\":\"4.0\"}");
+var fromArchive = visibility.RecoveredCopies(local.Key).Single(copy => copy.Version == "3.0");
+visibility.RestoreRecoveredCopy(local, fromArchive);
+Check(Manifest.Read(localPath)?.Version == "3.0"
+    && visibility.RecoveredCopies(local.Key).Select(copy => copy.Version).ToHashSet().SetEquals(["1.0", "2.1", "4.0"])
+    && !visibility.LocalCopyConflicts().ContainsKey(local.Key),
+    "restoring an archived version keeps both current copies when a Hidden conflict is pending");
+
 var modList = Path.Combine(root, "Game", "modlist.txt"); File.WriteAllText(modList, "MyPatch\nsteam:1");
 var beforeList = File.ReadAllText(modList); var beforeRecord = File.ReadAllText(visibility.RecordFile); var beforeSteam = File.ReadAllText(vdfPath);
 using (var change = visibility.Begin([new(local, ModActivation.Hidden), new(steam, ModActivation.Hidden)], [vdfPath], false, [modList]))

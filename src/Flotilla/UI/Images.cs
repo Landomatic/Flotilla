@@ -13,6 +13,33 @@ public static class Images
     public static string Sized(string url, int width) =>
         url.Length == 0 ? url : $"{url}{(url.Contains('?') ? '&' : '?')}imw={width}&ima=fit&impolicy=Letterbox&letterbox=false";
 
+    internal static BitmapSource? LocalPreview(string folder)
+    {
+        foreach (var name in new[] { "Preview.jpg", "Preview.png", "Preview.jpeg" })
+        {
+            var path = Path.Combine(folder, name);
+            if (!File.Exists(path)) continue;
+            try
+            {
+                using var stream = File.OpenRead(path);
+                var image = new BitmapImage();
+                image.BeginInit();
+                image.CacheOption = BitmapCacheOption.OnLoad;
+                image.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
+                image.DecodePixelWidth = 192;
+                image.StreamSource = stream;
+                image.EndInit();
+                image.Freeze();
+                return image;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException or FormatException)
+            {
+                // A broken local image can still use another preview or the Workshop image.
+            }
+        }
+        return null;
+    }
+
     public static Task<BitmapSource?> Load(string url, int width)
     {
         var key = $"{width} {url}";

@@ -1,12 +1,18 @@
 using Flotilla.Mods;
+using System.Windows.Media.Imaging;
 
 namespace Flotilla.UI;
 
 public sealed class InstalledMod(ModFolder folder) : Observable
 {
+    readonly Lazy<BitmapSource?> localThumbnail = new(() =>
+        folder.Source is ModSource.Local or ModSource.Download && folder.Path is { } path ? Images.LocalPreview(path) : null);
+
     public ModFolder Folder { get; } = folder;
     public string Key => Folder.Key;
     public ModSource Source => Folder.Source;
+    public bool IsLocalCopy => Source is ModSource.Local or ModSource.Download;
+    public BitmapSource? LocalThumbnail => localThumbnail.Value;
     public ulong? WorkshopId => Folder.WorkshopId;
 
     public ModTile? Tile

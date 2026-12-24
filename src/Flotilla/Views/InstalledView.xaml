@@ -217,6 +217,8 @@
                                           Visibility="{Binding WorkshopId, Converter={StaticResource VisibleWhenSet}}"/>
                                 <MenuItem Header="{ui:Translate 'Open its folder'}" Click="OnOpenModFolder"
                                           Visibility="{Binding Folder.Path, Converter={StaticResource VisibleWhenSet}}"/>
+                                <MenuItem Header="{ui:Translate 'Recovered Copies'}" Click="OnRecoveredCopies"
+                                          Visibility="{Binding IsLocalCopy, Converter={StaticResource Visible}}"/>
                                 <MenuItem Header="{ui:Translate 'View on the Workshop'}" Click="OnOpenWorkshop"
                                           Visibility="{Binding WorkshopId, Converter={StaticResource VisibleWhenSet}}"/>
                                 <MenuItem Header="{ui:Translate 'Mod settings'}" Click="OnModSettings"
@@ -329,17 +331,24 @@
 
                         <Grid x:Name="Thumb" Grid.Column="3" Width="96" Height="54" Margin="16,0">
                             <Border CornerRadius="{StaticResource RoundSmall}" Background="{StaticResource Chip}">
-                                <Path Data="{StaticResource IconBox}" Style="{StaticResource Icon}" Stroke="{StaticResource Faint}" Width="18" Height="18"/>
+                                <Path x:Name="ThumbnailPlaceholder" Data="{StaticResource IconBox}" Style="{StaticResource Icon}"
+                                      Stroke="{StaticResource Faint}" Width="18" Height="18"/>
                             </Border>
-                            <Border CornerRadius="{StaticResource RoundSmall}" RenderOptions.BitmapScalingMode="HighQuality">
-                                <Border.Background>
-                                    <ImageBrush ImageSource="{Binding Tile.Blur}" Stretch="UniformToFill"/>
-                                </Border.Background>
-                            </Border>
-                            <Border CornerRadius="{StaticResource RoundSmall}">
-                                <Border.Background>
-                                    <ImageBrush ImageSource="{Binding Tile.Thumbnail}" Stretch="Uniform"/>
-                                </Border.Background>
+                            <Border x:Name="ThumbnailArtwork" CornerRadius="{StaticResource RoundSmall}" RenderOptions.BitmapScalingMode="HighQuality">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="Background">
+                                            <Setter.Value><ImageBrush ImageSource="{Binding Tile.Thumbnail}" Stretch="Uniform"/></Setter.Value>
+                                        </Setter>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding LocalThumbnail, Converter={StaticResource VisibleWhenSet}}" Value="Visible">
+                                                <Setter Property="Background">
+                                                    <Setter.Value><ImageBrush ImageSource="{Binding LocalThumbnail}" Stretch="Uniform"/></Setter.Value>
+                                                </Setter>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
                             </Border>
                         </Grid>
 
@@ -414,6 +423,9 @@
                         </DataTrigger>
                         <DataTrigger Binding="{Binding Source}" Value="Download">
                             <Setter TargetName="Source" Property="Visibility" Value="Collapsed"/>
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Background.ImageSource, ElementName=ThumbnailArtwork, Converter={StaticResource VisibleWhenSet}}" Value="Visible">
+                            <Setter TargetName="ThumbnailPlaceholder" Property="Visibility" Value="Collapsed"/>
                         </DataTrigger>
                         <DataTrigger Binding="{Binding Enabled}" Value="False">
                             <Setter TargetName="Label" Property="Opacity" Value="0.5"/>

@@ -44,6 +44,25 @@ public sealed partial class Library
 
     internal static string DisplayCopyVersion(string version) => version.Length > 0 ? version : AppLanguage.Text("No version given");
 
+    public IReadOnlyList<RecoveredModCopy> RecoveredCopies(InstalledMod mod) => visibility.RecoveredCopies(mod.Key);
+
+    public void RestoreRecoveredCopy(InstalledMod mod, RecoveredModCopy copy)
+    {
+        if (Busy) { Status.Warn(AppLanguage.Text("Wait for the current mod operation to finish.")); return; }
+        if (GameIsRunning()) { Status.Warn(AppLanguage.Text("Close UBOAT and its launcher before changing mods.")); return; }
+        try { visibility.RestoreRecoveredCopy(mod.Folder, copy); }
+        catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException)
+        {
+            Status.Warn(string.Format(AppLanguage.Text("Could not restore the recovered copy: {0}"), e.Message));
+            Rescan();
+            return;
+        }
+        Settings.CacheStamp = null;
+        Settings.Save();
+        Reload();
+        Status.Say(AppLanguage.Text("Recovered copy restored. Your previous copy is in Recovered Copies."));
+    }
+
     internal static string ModListSaveWarning(Exception error)
     {
         var reason = error is LocalRestoreFolderOccupiedException occupied
