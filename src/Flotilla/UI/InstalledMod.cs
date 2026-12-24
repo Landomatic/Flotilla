@@ -68,6 +68,7 @@ public sealed class InstalledMod(ModFolder folder) : Observable
     public bool HasSettings { get; set => Set(ref field, value); }
     public string? RollbackNote { get; set => Set(ref field, value); }
     public bool CanFix { get; set => Set(ref field, value); }
+    public LocalCopyConflict? CopyConflict { get; internal set; }
 
     public string Summary => Issue?.Split('\n')[0] ?? Details;
 

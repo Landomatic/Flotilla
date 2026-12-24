@@ -6,6 +6,7 @@ using Flotilla.Steam;
 namespace Flotilla.Mods;
 
 public sealed record ParkedMod(string Key, ModSource Source, string Original, string Parked);
+public sealed record LocalCopyConflict(ParkedMod Entry, string InstalledVersion, string HiddenVersion);
 public sealed record VisibilityRecord(List<string> HiddenSteam, List<ParkedMod> Local);
 
 // Local files are parked outside Mods, never deleted. Steam uses disabled_locally
@@ -42,6 +43,35 @@ public sealed class LauncherVisibility(string mods, string appData)
                 yield return new(entry.Key, entry.Source, entry.Parked, Manifest.Read(entry.Parked));
     }
 
+    static bool HasTwoCopies(ParkedMod entry) =>
+        File.Exists(Path.Combine(entry.Original, "Manifest.json")) && File.Exists(Path.Combine(entry.Parked, "Manifest.json"));
+
+    public Dictionary<string, LocalCopyConflict> LocalCopyConflicts() => Read().Local.Where(HasTwoCopies)
+        .ToDictionary(entry => entry.Key, DescribeCopies, Keys);
+
+    static LocalCopyConflict DescribeCopies(ParkedMod entry) =>
+        new(entry, Manifest.Read(entry.Original)?.Version ?? "", Manifest.Read(entry.Parked)?.Version ?? "");
+
+    public string ResolveLocalCopy(LocalCopyConflict shown, bool restoreHidden)
+    {
+        var record = Read();
+        var entry = record.Local.FirstOrDefault(entry => Keys.Equals(entry.Key, shown.Entry.Key));
+        if (entry != shown.Entry || !HasTwoCopies(shown.Entry) || DescribeCopies(shown.Entry) != shown)
+            throw new IOException("The local copies changed. Refresh the Installed list and try again.");
+        ValidateTree(entry.Original);
+        ValidateTree(entry.Parked);
+        var keptPath = Path.Combine(Path.GetDirectoryName(HoldingFolder)!, "Flotilla recovered mods",
+            Guid.NewGuid().ToString("N"), entry.Key);
+        var moves = new List<(string From, string To)> { (restoreHidden ? entry.Original : entry.Parked, keptPath) };
+        if (restoreHidden) moves.Add((entry.Parked, entry.Original));
+        record.Local.Remove(entry);
+        using var change = new Change(new(Keys) { [RecordFile] = Encode(record) }, moves, [],
+            Path.Combine(appData, "visibility backups"), false, RecordFile, writeRecordAfterMoves: true);
+        change.Apply();
+        change.Commit();
+        return keptPath;
+    }
+
     public HashSet<string> HiddenKeys(IReadOnlyList<string> subscriptionFiles)
     {
         var record = Read();
@@ -67,6 +97,7 @@ public sealed class LauncherVisibility(string mods, string appData)
                 throw new IOException("Missing files cannot be hidden from the launcher.");
             if (folder.Source is not (ModSource.Local or ModSource.Download)) continue;
             var entry = next.Local.FirstOrDefault(e => Keys.Equals(e.Key, folder.Key));
+            if (entry is not null && HasTwoCopies(entry)) continue;
             if (selection.State == ModActivation.Hidden)
             {
                 entry ??= new(folder.Key, folder.Source, Path.Combine(mods, folder.Key), Path.Combine(HoldingFolder, folder.Key));
@@ -109,10 +140,13 @@ public sealed class LauncherVisibility(string mods, string appData)
         foreach (var (id, hidden) in wanted)
             if (hidden && !known.Contains(id)) throw new IOException($"Steam has no subscription record for {id}. It was not marked hidden.");
         var steamChanged = writes.Count > 0 || !new HashSet<string>(record.HiddenSteam, Keys).SetEquals(next.HiddenSteam);
-        var json = new UTF8Encoding(false).GetBytes(JsonSerializer.Serialize(next, new JsonSerializerOptions { WriteIndented = true }));
+        var json = Encode(next);
         if (!File.Exists(RecordFile) || !File.ReadAllBytes(RecordFile).SequenceEqual(json)) writes[RecordFile] = json;
         return new Change(writes, moves, capture ?? [], Path.Combine(appData, "visibility backups"), steamChanged, RecordFile);
     }
+
+    static byte[] Encode(VisibilityRecord record) =>
+        JsonSerializer.SerializeToUtf8Bytes(record, new JsonSerializerOptions { WriteIndented = true });
 
     static bool DirectChild(string path, string root, string key) =>
         !string.IsNullOrWhiteSpace(key) && Keys.Equals(Path.GetFileName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(path))), key)
@@ -148,6 +182,7 @@ public sealed class LauncherVisibility(string mods, string appData)
         readonly List<(string From, string To)> moved = [];
         readonly HashSet<string> written = new(Keys);
         readonly string recordFile;
+        readonly bool writeRecordAfterMoves;
         bool applied;
         bool committed;
         public bool SteamChanged { get; }
@@ -155,10 +190,11 @@ public sealed class LauncherVisibility(string mods, string appData)
         public string BackupFolder { get; }
 
         internal Change(Dictionary<string, byte[]> writes, List<(string From, string To)> moves,
-            IEnumerable<string> capture, string backups, bool steamChanged, string recordFile)
+            IEnumerable<string> capture, string backups, bool steamChanged, string recordFile, bool writeRecordAfterMoves = false)
         {
             this.writes = writes; this.moves = moves; SteamChanged = steamChanged;
             this.recordFile = recordFile;
+            this.writeRecordAfterMoves = writeRecordAfterMoves;
             foreach (var path in writes.Keys.Concat(capture).Distinct(Keys)) before[path] = File.Exists(path) ? File.ReadAllBytes(path) : null;
             BackupFolder = Path.Combine(backups, DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N"));
         }
@@ -177,8 +213,12 @@ public sealed class LauncherVisibility(string mods, string appData)
                 index++;
             }
             File.WriteAllText(Path.Combine(BackupFolder, "paths.json"), JsonSerializer.Serialize(before.Keys));
+            if (writeRecordAfterMoves)
+                File.WriteAllText(Path.Combine(BackupFolder, "moves.json"),
+                    JsonSerializer.Serialize(moves.Select(move => new { move.From, move.To })));
             applied = true;
-            if (writes.TryGetValue(recordFile, out var recordBytes)) { Write(recordFile, recordBytes); written.Add(recordFile); }
+            if (!writeRecordAfterMoves && writes.TryGetValue(recordFile, out var recordBytes))
+            { Write(recordFile, recordBytes); written.Add(recordFile); }
             foreach (var move in moves)
             {
                 if (Directory.Exists(move.To)) throw new IOException("The destination folder became occupied; nothing was overwritten.");
@@ -186,11 +226,12 @@ public sealed class LauncherVisibility(string mods, string appData)
                 Directory.CreateDirectory(Path.GetDirectoryName(move.To)!);
                 Directory.Move(move.From, move.To); moved.Add(move);
             }
-            foreach (var (path, bytes) in writes.Where(p => !Keys.Equals(p.Key, recordFile)))
+            foreach (var (path, bytes) in writes.Where(p => writeRecordAfterMoves || !Keys.Equals(p.Key, recordFile)))
             {
                 var current = File.Exists(path) ? File.ReadAllBytes(path) : null;
                 if (!(current is null && before[path] is null) && !(current?.SequenceEqual(before[path] ?? []) ?? false))
-                    throw new IOException("Steam's subscription data changed during saving. Retry after Steam settles.");
+                    throw new IOException(Keys.Equals(path, recordFile) ? "The Hidden mod record changed during saving. Try again."
+                        : "Steam's subscription data changed during saving. Retry after Steam settles.");
                 Write(path, bytes); written.Add(path);
             }
         }

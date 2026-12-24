@@ -29,7 +29,7 @@ public sealed partial class Library
         else Status.Say("No local mods have been moved to the hidden holding folder yet.");
     }
 
-    public void SetActivation(InstalledMod mod, ModActivation state)
+    public void SetActivation(InstalledMod mod, ModActivation state, string? copyRecovery = null)
     {
         if (!Enum.IsDefined(state)) { Status.Warn(AppLanguage.Text("Unknown mod state.")); return; }
         if (Busy) { Status.Warn(AppLanguage.Text("Wait for the current mod operation to finish.")); return; }
@@ -38,7 +38,30 @@ public sealed partial class Library
         if (state == ModActivation.On) mod.Enabled = true;
         else { mod.Enabled = false; mod.IsHidden = state == ModActivation.Hidden; }
         if (!Save("Changed " + mod.Name + " to " + state)) return;
-        Status.Say(ActivationMessage(mod.Source, state));
+        var message = ActivationMessage(mod.Source, state);
+        Status.Say(copyRecovery is null ? message : message + " " + copyRecovery);
+    }
+
+    internal static string DisplayCopyVersion(string version) => version.Length > 0 ? version : AppLanguage.Text("No version given");
+
+    public void ResolveLocalCopy(InstalledMod mod, bool restoreHidden, ModActivation? requested)
+    {
+        if (mod.CopyConflict is not { } conflict) return;
+        if (Busy) { Status.Warn(AppLanguage.Text("Wait for the current mod operation to finish.")); return; }
+        if (GameIsRunning()) { Status.Warn(AppLanguage.Text("Close UBOAT and its launcher before changing mod states.")); return; }
+        string kept;
+        try { kept = visibility.ResolveLocalCopy(conflict, restoreHidden); }
+        catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException)
+        {
+            Status.Warn(string.Format(AppLanguage.Text("Couldn't choose the local copy: {0}"), e.Message));
+            Reload();
+            return;
+        }
+        Reload();
+        var note = string.Format(AppLanguage.Text("The other local copy was saved in {0}"), kept);
+        if (requested is { } state && Installed.FirstOrDefault(item => item.Key.Equals(mod.Key, StringComparison.OrdinalIgnoreCase)) is { } chosen)
+            SetActivation(chosen, state, note);
+        else Status.Say(note);
     }
 
     internal static string ActivationMessage(ModSource source, ModActivation state) => state switch

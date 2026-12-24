@@ -48,7 +48,8 @@ public sealed partial class Library
             Status.Say("Turned on all available mods and made them visible. Missing or invalid entries were left unchanged. Steam may need restarting; Play UBOAT handles the refresh.");
     }
 
-    public async Task<string?> DeleteAllModsAsync(IReadOnlyList<ModFolder> confirmed, IReadOnlySet<ulong> managedDownloads)
+    public async Task<string?> DeleteAllModsAsync(IReadOnlyList<ModFolder> confirmed, IReadOnlySet<ulong> managedDownloads,
+        IReadOnlySet<string> keptConflicts)
     {
         if (Busy) return "Wait for the current mod operation to finish.";
         if (GameIsRunning()) return AppLanguage.Text("Close UBOAT and its launcher before removing mods.");
@@ -61,7 +62,8 @@ public sealed partial class Library
         var receipts = ManagedDownloadIds();
         if (confirmed.Any(m => m.Source == ModSource.Download && managedDownloads.Contains(m.WorkshopId ?? 0) && !receipts.Contains(m.WorkshopId ?? 0)))
             return "Download records changed. Nothing was deleted; review the confirmation again.";
-        if (!confirmed.Any(m => BulkModRemoval.CanRemove(m, managedDownloads))) return "Only protected local mods remain. Nothing was changed.";
+        var conflicts = visibility.LocalCopyConflicts().Keys.Concat(keptConflicts).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (!confirmed.Any(m => BulkModRemoval.CanRemove(m, managedDownloads, conflicts))) return "Only protected local mods remain. Nothing was changed.";
         var backup = Path.Combine(Paths.AppData, "bulk removal backups", DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N"));
         try
         {
@@ -74,7 +76,7 @@ public sealed partial class Library
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         { return "Nothing was deleted: couldn't back up the current lists. " + e.Message; }
 
-        foreach (var mod in Installed.Where(m => BulkModRemoval.CanRemove(m.Folder, managedDownloads)))
+        foreach (var mod in Installed.Where(m => BulkModRemoval.CanRemove(m.Folder, managedDownloads, conflicts)))
         { mod.Enabled = false; mod.IsHidden = false; }
         if (!Save("Disabled removable Workshop mods before bulk removal")) return "Nothing was deleted: couldn't save the updated setup.";
         var actualTargets = confirmed.Select(m => Installed.FirstOrDefault(current => current.Key.Equals(m.Key, StringComparison.OrdinalIgnoreCase))?.Folder ?? m).ToList();
@@ -85,7 +87,8 @@ public sealed partial class Library
             result = await BulkModRemoval.RunAsync(actualTargets, SteamDirectImport.UnsubscribeAsync,
                 GameIsRunning, (done, total) => Status.Work("Deleting all mods", $"Removing {done} of {total}", (double)done / total),
                 managedDownloads, Paths.Mods,
-                path => FileSystem.DeleteDirectory(path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin, UICancelOption.ThrowException));
+                path => FileSystem.DeleteDirectory(path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin, UICancelOption.ThrowException),
+                conflicts);
             // Record failures before updating the UI so a partial result is reviewable.
             File.WriteAllText(Path.Combine(backup, "result.json"), JsonSerializer.Serialize(result, new JsonSerializerOptions { WriteIndented = true }));
         }

@@ -74,6 +74,33 @@ Directory.Move(localPath, Path.Combine(root, "ConflictKept"));
 using (var change = visibility.Begin([new(parked, ModActivation.On)], [vdfPath], false)) { change.Apply(); change.Commit(); }
 Check(Directory.Exists(localPath), "On can restore a hidden local mod after its path conflict is resolved");
 
+foreach (var restoreHidden in new[] { false, true })
+{
+    File.WriteAllText(Path.Combine(localPath, "Manifest.json"), "{\"version\":\"1.0\"}");
+    using (var hide = visibility.Begin([new(local, ModActivation.Hidden)], [vdfPath], false))
+    { hide.Apply(); hide.Commit(); }
+    Directory.CreateDirectory(localPath);
+    var installedManifest = Path.Combine(localPath, "Manifest.json");
+    File.WriteAllText(installedManifest, "{\"version\":\"2.0\"}");
+    var conflict = new LauncherVisibility(mods, appData).LocalCopyConflicts()[local.Key];
+    Check(conflict.InstalledVersion == "2.0" && conflict.HiddenVersion == "1.0"
+        && !visibility.HiddenKeys([vdfPath]).Contains(local.Key), "two copies stay flagged after reopening even though the installed copy is visible");
+    using (var otherChange = visibility.Begin([new(local, ModActivation.Off), new(steam, ModActivation.Hidden)], [vdfPath], false))
+    { otherChange.Apply(); otherChange.Commit(); }
+    Check(visibility.LocalCopyConflicts().ContainsKey(local.Key) && SteamOrder.HiddenStates(File.ReadAllText(vdfPath))[1],
+        "an unresolved local conflict does not block another mod's visibility change");
+    File.WriteAllText(installedManifest, "{\"version\":\"2.1\"}");
+    try { visibility.ResolveLocalCopy(conflict, restoreHidden); Check(false, "changed copy accepted"); }
+    catch (IOException) { Check(Directory.Exists(conflict.Entry.Parked) && Directory.Exists(localPath), "a stale choice preserves both folders"); }
+    var recovery = visibility.ResolveLocalCopy(visibility.LocalCopyConflicts()[local.Key], restoreHidden);
+    Check(Manifest.Read(localPath)?.Version == (restoreHidden ? "1.0" : "2.1")
+        && Manifest.Read(recovery)?.Version == (restoreHidden ? "2.1" : "1.0")
+        && !visibility.LocalCopyConflicts().ContainsKey(local.Key)
+        && !Directory.Exists(conflict.Entry.Parked), "both copy choices preserve the other copy and clear the conflict");
+}
+using (var resetSteam = visibility.Begin([new(steam, ModActivation.Off)], [vdfPath], false))
+{ resetSteam.Apply(); resetSteam.Commit(); }
+
 var modList = Path.Combine(root, "Game", "modlist.txt"); File.WriteAllText(modList, "MyPatch\nsteam:1");
 var beforeList = File.ReadAllText(modList); var beforeRecord = File.ReadAllText(visibility.RecordFile); var beforeSteam = File.ReadAllText(vdfPath);
 using (var change = visibility.Begin([new(local, ModActivation.Hidden), new(steam, ModActivation.Hidden)], [vdfPath], false, [modList]))

@@ -344,6 +344,13 @@ public sealed partial class Library : Observable
             var error = false;
             var fixable = false;
 
+            if (mod.CopyConflict is { } conflict)
+            {
+                issues.Add(string.Format(AppLanguage.Text("Two local copies (installed: {0}, hidden: {1})"),
+                    DisplayCopyVersion(conflict.InstalledVersion), DisplayCopyVersion(conflict.HiddenVersion)));
+                fixable = true;
+            }
+
             if (log is not null && mod.Folder.Path is { } path && log.Errors(mod.Key).ToList() is { Count: > 0 } errors
                 && Directory.GetLastWriteTimeUtc(path) < lastLogTime)
             {
@@ -1050,8 +1057,21 @@ public sealed partial class Library : Observable
             return false;
         }
 
+        var blocked = new List<string>();
         try
         {
+            var conflicts = visibility.LocalCopyConflicts();
+            if (conflicts.Count > 0)
+            {
+                var enabled = modList.Enabled().ToHashSet(StringComparer.OrdinalIgnoreCase);
+                foreach (var mod in Installed.Where(mod => conflicts.ContainsKey(mod.Key)))
+                {
+                    var wasEnabled = enabled.Contains(mod.Key);
+                    if (mod.IsHidden || mod.Enabled != wasEnabled) blocked.Add(mod.Name);
+                    mod.IsHidden = false;
+                    mod.Enabled = wasEnabled;
+                }
+            }
             using var change = visibility.Begin(Installed.Select(m => new VisibilitySelection(m.Folder, m.Activation)).ToList(),
                 SteamLibrary.SubscriptionFiles().ToList(), Settings.SyncSteamOrder,
                 [Paths.ModList, Path.Combine(Paths.AppData, "order.txt"), Path.Combine(Paths.Game, "Launcher", "launcherdata")]);
@@ -1063,7 +1083,7 @@ public sealed partial class Library : Observable
                 Settings.SteamOrderSaved = Settings.LauncherVisibilitySaved = DateTime.UtcNow;
                 Settings.Save();
             }
-            if (change.LocalChanged) Reload();
+            if (change.LocalChanged || Installed.Any(mod => mod.CopyConflict != conflicts.GetValueOrDefault(mod.Key))) Reload();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -1073,6 +1093,9 @@ public sealed partial class Library : Observable
         }
         Renumber();
         Remember(reason);
+        if (blocked.Count > 0)
+            System.Windows.Application.Current.Dispatcher.BeginInvoke(() => Status.Warn(string.Format(
+                AppLanguage.Text("Choose which local copy to use before changing: {0}"), Names(blocked))));
         return true;
     }
 
@@ -1159,6 +1182,11 @@ public sealed partial class Library : Observable
             }
             try
             {
+                if (visibility.LocalCopyConflicts().ContainsKey(mod.Key))
+                {
+                    Status.Warn(string.Format(AppLanguage.Text("Choose which local copy to use before changing: {0}"), mod.Name));
+                    return;
+                }
                 Directory.Delete(mod.Folder.Path!, recursive: true);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -1819,10 +1847,12 @@ public sealed partial class Library : Observable
     {
         var found = Scan();
         var hidden = visibility.HiddenKeys(SteamLibrary.SubscriptionFiles().ToList());
+        var conflicts = visibility.LocalCopyConflicts();
         var merged = MergeModFolders(found.Keys);
         var unchanged = merged.Count == Installed.Count && merged.Zip(Installed).All(pair =>
             pair.First.Key == pair.Second.Key
             && ModActivationRules.FromSaved(pair.First.Enabled, hidden.Contains(pair.First.Key), found.GetValueOrDefault(pair.First.Key)?.Source ?? ModSource.Missing) == pair.Second.Activation
+            && conflicts.GetValueOrDefault(pair.First.Key) == pair.Second.CopyConflict
             && (found.GetValueOrDefault(pair.First.Key)?.Source ?? ModSource.Missing) == pair.Second.Source);
 
         if (!unchanged) Reload();
@@ -1849,6 +1879,7 @@ public sealed partial class Library : Observable
     {
         var found = Scan();
         var hidden = visibility.HiddenKeys(SteamLibrary.SubscriptionFiles().ToList());
+        var conflicts = visibility.LocalCopyConflicts();
 
         Installed.Clear();
         foreach (var (key, enabled) in MergeModFolders(found.Keys))
@@ -1856,6 +1887,7 @@ public sealed partial class Library : Observable
             var folder = found.GetValueOrDefault(key) ?? ModFolder.Missing(key);
             var state = ModActivationRules.FromSaved(enabled, hidden.Contains(key), folder.Source);
             var mod = new InstalledMod(folder) { Enabled = state == ModActivation.On, IsHidden = state == ModActivation.Hidden, Tile = Find(folder.WorkshopId), HasSettings = settingsFiles.ContainsKey(key) };
+            mod.CopyConflict = conflicts.GetValueOrDefault(key);
             mod.RollbackNote = RollbackNote(mod);
             Installed.Add(mod);
         }

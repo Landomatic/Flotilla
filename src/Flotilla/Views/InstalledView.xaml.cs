@@ -321,12 +321,24 @@ public partial class InstalledView : UserControl
     void OnModState(object sender, RoutedEventArgs e)
     {
         if (sender is Button { DataContext: InstalledMod mod, Tag: string tag } && Enum.TryParse<ModActivation>(tag, out var state))
-            Library.SetActivation(mod, state);
+        {
+            if (mod.CopyConflict is not null) ChooseLocalCopy(mod, state);
+            else Library.SetActivation(mod, state);
+        }
     }
 
     void OnFix(object sender, RoutedEventArgs e)
     {
-        if (ModOf(sender) is { } mod) Library.Fix(mod);
+        if (ModOf(sender) is not { } mod) return;
+        if (mod.CopyConflict is not null) ChooseLocalCopy(mod);
+        else Library.Fix(mod);
+    }
+
+    void ChooseLocalCopy(InstalledMod mod, ModActivation? requested = null)
+    {
+        if (mod.CopyConflict is not { } conflict) return;
+        var dialog = new LocalCopyConflictWindow(conflict) { Owner = Window.GetWindow(this) };
+        if (dialog.ShowDialog() == true) Library.ResolveLocalCopy(mod, dialog.RestoreHidden, requested);
     }
 
     void OnOpenLog(object sender, RoutedEventArgs e)
@@ -349,8 +361,9 @@ public partial class InstalledView : UserControl
         if (targets.Count == 0) { Library.Status.Say("There are no mods to delete."); return; }
         var steam = targets.Count(m => m.Source == ModSource.Steam);
         var managed = Library.ManagedDownloadIds();
-        var kept = targets.Where(m => !BulkModRemoval.CanRemove(m, managed)).ToList();
-        var downloads = targets.Count(m => m.Source == ModSource.Download && BulkModRemoval.CanRemove(m, managed));
+        var conflicts = Library.Installed.Where(mod => mod.CopyConflict is not null).Select(mod => mod.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var kept = targets.Where(m => !BulkModRemoval.CanRemove(m, managed, conflicts)).ToList();
+        var downloads = targets.Count(m => m.Source == ModSource.Download && BulkModRemoval.CanRemove(m, managed, conflicts));
         var missing = targets.Count(m => m.Source == ModSource.Missing);
         var owner = Window.GetWindow(this);
         if (steam + downloads + missing == 0)
@@ -372,11 +385,11 @@ public partial class InstalledView : UserControl
         try
         {
             owner.IsEnabled = false;
-            result = await Library.DeleteAllModsAsync(targets, managed);
+            result = await Library.DeleteAllModsAsync(targets, managed, conflicts);
         }
         finally { owner.IsEnabled = enabled; }
         if (result is not null)
-            new BulkRemovalWindow(result, Library.Installed.Where(m => !BulkModRemoval.CanRemove(m.Folder, managed)).Select(m => m.Folder).ToList(), false, OpenLocalModsFromReport) { Owner = owner }.ShowDialog();
+            new BulkRemovalWindow(result, Library.Installed.Where(m => m.CopyConflict is not null || !BulkModRemoval.CanRemove(m.Folder, managed)).Select(m => m.Folder).ToList(), false, OpenLocalModsFromReport) { Owner = owner }.ShowDialog();
     }
 
     static void OpenLocalModsFromReport()
