@@ -16,7 +16,8 @@ public sealed class ModList(string gameFile, string orderFile)
 
     public List<string> SavedOrder() => Read(orderFile);
 
-    public void Save(IEnumerable<(string Key, bool Enabled)> mods, string? removedWorkshopKey = null)
+    public void Save(IEnumerable<(string Key, bool Enabled)> mods, string? removedWorkshopKey = null,
+        IReadOnlySet<string>? removedWorkshopKeys = null)
     {
         var all = mods.ToList();
 
@@ -27,10 +28,10 @@ public sealed class ModList(string gameFile, string orderFile)
         }
         Write(gameFile, all.Where(m => m.Enabled).Select(m => m.Key));
         Write(orderFile, all.Select(m => m.Key));
-        SortLauncher(all.Select(m => m.Key).ToList(), removedWorkshopKey);
+        SortLauncher(all.Select(m => m.Key).ToList(), removedWorkshopKey, removedWorkshopKeys);
     }
 
-    void SortLauncher(List<string> keys, string? removedWorkshopKey)
+    void SortLauncher(List<string> keys, string? removedWorkshopKey, IReadOnlySet<string>? removedWorkshopKeys)
     {
         var path = Path.Combine(Path.GetDirectoryName(gameFile)!, "Launcher", "launcherdata");
         if (!File.Exists(path)) return;
@@ -46,7 +47,8 @@ public sealed class ModList(string gameFile, string orderFile)
             return index < 0 ? int.MaxValue : index;
         }
 
-        var sorted = mods.Where(mod => removedWorkshopKey is null || !Keys.Equals(removedWorkshopKey, mod?["modName"]?.GetValue<string>()))
+        var sorted = mods.Where(mod => mod?["modName"]?.GetValue<string>() is not { } name
+                || !Keys.Equals(removedWorkshopKey, name) && removedWorkshopKeys?.Contains(name) != true)
             .OrderBy(Rank).ToList();
         mods.Clear();
         foreach (var mod in sorted) mods.Add(mod);

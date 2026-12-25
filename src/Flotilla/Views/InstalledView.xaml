@@ -39,7 +39,7 @@
                     <Button Style="{StaticResource Quiet}" Margin="0,0,20,0" Click="OnToggleAll" ToolTip="{ui:Translate &quot;Switch every installed mod on, or every mod off. Mods you switch off stay installed.&quot;}">
                         <StackPanel Orientation="Horizontal">
                             <Path Data="{StaticResource IconPower}" Style="{StaticResource Icon}" Width="13" Height="13" Margin="0,0,7,0"/>
-                            <TextBlock Text="{Binding ToggleAllLabel}"/>
+                            <TextBlock Text="{ui:Translate ToggleAllLabel, IsPath=True}"/>
                         </StackPanel>
                     </Button>
                     <Button Style="{StaticResource Quiet}" Margin="0,0,20,0" Click="OnBestOrder" ToolTip="{ui:Translate &quot;Sorts the mods that are on by what they need and what they change, and shows you the new order first&quot;}">
@@ -96,18 +96,23 @@
                     <Button.ContextMenu>
                         <ContextMenu>
                             <MenuItem Header="{ui:Translate 'Import a mod list file'}" Click="OnImport" IsEnabled="{Binding CanImport}"/>
+                            <MenuItem Header="{ui:Translate 'Export enabled mods to a file'}" Click="OnExport"/>
                             <MenuItem Header="{ui:Translate 'Review unresolved imported mods'}" Click="OnReviewUnresolved"/>
                             <MenuItem Header="{ui:Translate 'Repair active Workshop installs'}" Click="OnRepairWorkshop" IsEnabled="{Binding CanImport}"/>
-                            <MenuItem Header="{ui:Translate 'Export the mods that are on to a file'}" Click="OnExport"/>
                             <Separator/>
                             <MenuItem Header="{ui:Translate 'Hide all mods'}" Click="OnHideAll" IsEnabled="{Binding CanImport}" ToolTip="{ui:Translate &quot;Disable and hide every available mod. Keeps subscriptions; parks local folders outside Mods.&quot;}"/>
                             <MenuItem Header="{ui:Translate 'Disable all mods'}" Click="OnDisableAll" IsEnabled="{Binding CanImport}" ToolTip="{ui:Translate &quot;Turn active mods off. Already Hidden mods stay hidden.&quot;}"/>
                             <MenuItem Header="{ui:Translate 'Turn on all mods'}" Click="OnTurnOnAll" IsEnabled="{Binding CanImport}" ToolTip="{ui:Translate &quot;Restore hidden mods and turn every available mod on. Missing or invalid entries are skipped.&quot;}"/>
+                            <Separator/>
+                            <MenuItem Header="{ui:Translate 'Back up mods…'}" Click="OnBackUpMods" IsEnabled="{Binding CanImport}"/>
+                            <MenuItem Header="{ui:Translate 'Recovered Copies'}" Click="OnAllRecoveredCopies"/>
+                            <Separator/>
                             <MenuItem Header="{ui:Translate 'Delete all managed mods…'}" Click="OnDeleteAll" IsEnabled="{Binding CanImport}"/>
                             <Separator/>
                             <MenuItem Header="{ui:Translate 'Open local mods folder'}" Click="OnOpenFolder"/>
                             <MenuItem Header="{ui:Translate 'Open Workshop Folder'}" Click="OnOpenWorkshopFolder" ToolTip="{ui:Translate &quot;Open UBOAT's Workshop repository detected from Steam's library records&quot;}"/>
                             <MenuItem Header="{ui:Translate 'Open hidden local mods folder'}" Click="OnOpenHiddenFolder"/>
+                            <MenuItem Header="{ui:Translate 'Open recovered mods folder'}" Click="OnOpenRecoveredFolder"/>
                             <MenuItem Header="{ui:Translate 'Open the game log from your last game'}" Click="OnOpenLog"/>
                         </ContextMenu>
                     </Button.ContextMenu>
@@ -184,7 +189,7 @@
                             </MenuItem>
                             <MenuItem Header="{ui:Translate 'Source'}">
                                 <MenuItem x:Name="SourceAll" Header="{ui:Translate 'All'}" Tag="All" IsCheckable="True" Click="OnSourceFilter"/>
-                                <MenuItem x:Name="SourceLocal" Header="{ui:Translate 'Local files'}" Tag="Local" IsCheckable="True" Click="OnSourceFilter" ToolTip="{ui:Translate &quot;Manually installed local mods and older Flotilla downloads&quot;}"/>
+                                <MenuItem x:Name="SourceLocal" Header="{ui:Translate 'Local files'}" Tag="Local" IsCheckable="True" Click="OnSourceFilter" ToolTip="{ui:Translate &quot;Manually installed local mods and Flotilla downloads&quot;}"/>
                                 <MenuItem x:Name="SourceWorkshop" Header="{ui:Translate 'Workshop'}" Tag="Workshop" IsCheckable="True" Click="OnSourceFilter"/>
                                 <MenuItem x:Name="SourceMissing" Header="{ui:Translate 'Missing files'}" Tag="Missing" IsCheckable="True" Click="OnSourceFilter"/>
                             </MenuItem>
@@ -215,10 +220,6 @@
                             <ContextMenu>
                                 <MenuItem Header="{ui:Translate 'Open mod page'}" Click="OnOpenPage"
                                           Visibility="{Binding WorkshopId, Converter={StaticResource VisibleWhenSet}}"/>
-                                <MenuItem Header="{ui:Translate 'Open its folder'}" Click="OnOpenModFolder"
-                                          Visibility="{Binding Folder.Path, Converter={StaticResource VisibleWhenSet}}"/>
-                                <MenuItem Header="{ui:Translate 'Recovered Copies'}" Click="OnRecoveredCopies"
-                                          Visibility="{Binding IsLocalCopy, Converter={StaticResource Visible}}"/>
                                 <MenuItem Header="{ui:Translate 'View on the Workshop'}" Click="OnOpenWorkshop"
                                           Visibility="{Binding WorkshopId, Converter={StaticResource VisibleWhenSet}}"/>
                                 <MenuItem Header="{ui:Translate 'Mod settings'}" Click="OnModSettings"
@@ -229,6 +230,11 @@
                                 <MenuItem Header="{ui:Translate 'Move to top'}" Click="OnMoveTop"/>
                                 <MenuItem Header="{ui:Translate 'Move to position…'}" Click="OnMoveToPosition"/>
                                 <MenuItem Header="{ui:Translate 'Move to bottom'}" Click="OnMoveBottom"/>
+                                <Separator Visibility="{Binding Folder.Path, Converter={StaticResource VisibleWhenSet}}"/>
+                                <MenuItem Header="{ui:Translate 'Recovered Copies'}" Click="OnRecoveredCopies"
+                                          Visibility="{Binding HasRecoveryMenu, Converter={StaticResource Visible}}"/>
+                                <MenuItem Header="{ui:Translate 'Open its folder'}" Click="OnOpenModFolder"
+                                          Visibility="{Binding Folder.Path, Converter={StaticResource VisibleWhenSet}}"/>
                                 <Separator/>
                                 <MenuItem Header="{ui:Translate RemoveTip, IsPath=True}" Click="OnRemoveNow"/>
                             </ContextMenu>

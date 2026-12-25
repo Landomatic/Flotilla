@@ -215,13 +215,31 @@
                     <Border Style="{StaticResource Rule}"/>
                     <DockPanel Style="{StaticResource Option}">
                         <StackPanel>
-                            <TextBlock Text="{ui:Translate &quot;Update backups&quot;}" Style="{StaticResource Label}"/>
+                            <TextBlock Text="{ui:Translate &quot;Local update backups&quot;}" Style="{StaticResource Label}"/>
                             <TextBlock Style="{StaticResource Hint}"
-                                       Text="{ui:Translate &quot;Before updating a mod, Flotilla keeps a copy of the old version so Roll back can put it back. Deleting them frees the space, but those mods can't be rolled back any more.&quot;}"/>
+                                       Text="{ui:Translate &quot;Flotilla creates rollback backups only when it updates eligible mods it manages locally. Turn off Install Workshop mods as Steam subscriptions to use local downloads for future installs. Steam manages updates to subscribed copies. Deleting a backup removes the Roll back option for that version.&quot;}"/>
                             <Button x:Name="DeleteBackups" Style="{StaticResource GhostButton}" Height="32" Padding="14,0" FontSize="13" Margin="0,12,0,0"
                                     HorizontalAlignment="Left" Click="OnDeleteBackups" Content="{ui:Translate &quot;Delete backups&quot;}"/>
                         </StackPanel>
                     </DockPanel>
+                    <Border Style="{StaticResource Rule}"/>
+                    <StackPanel Margin="0,12">
+                        <TextBlock Text="{ui:Translate 'Recovered Copies'}" Style="{StaticResource Label}"/>
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="{ui:Translate 'Manage the dated copies saved from local or Workshop mods.'}"/>
+                        <CheckBox x:Name="CompressRecoveredCopies" Margin="0,10,0,0" Foreground="{StaticResource Soft}"
+                                  AutomationProperties.Name="{ui:Translate 'Compress new backups over 10 MB'}"
+                                  IsChecked="{Binding Settings.CompressRecoveredCopies, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                  Click="OnChanged">
+                            <TextBlock TextWrapping="Wrap" Text="{ui:Translate 'Compress new backups over 10 MB'}"/>
+                        </CheckBox>
+                        <WrapPanel Margin="0,12,0,0">
+                            <Button x:Name="OpenRecoveryFolder" Style="{StaticResource GhostButton}" Height="32" Padding="14,0" FontSize="13" Margin="0,0,8,6"
+                                    Click="OnOpenRecoveryFolder" Content="{ui:Translate 'Open recovered mods folder'}"/>
+                            <Button x:Name="DeleteRecovery" Style="{StaticResource DangerButton}" Height="32" Padding="14,0" FontSize="13" Margin="0,0,0,6"
+                                    Click="OnDeleteRecoveredCopies" Content="{ui:Translate 'Delete recovered copies…'}"/>
+                        </WrapPanel>
+                    </StackPanel>
                     <Border Style="{StaticResource Rule}"/>
                     <WrapPanel Margin="0,14,0,12">
                         <Button Style="{StaticResource Quiet}" Margin="0,0,24,4" Click="OnOpenData">

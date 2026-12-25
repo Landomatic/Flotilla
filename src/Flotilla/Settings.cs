@@ -20,6 +20,7 @@ public sealed class Settings
     public bool QuietWhilePlaying { get; set; } = true;
     public bool SyncSteamOrder { get; set; } = true;
     public bool InstallAsSubscriptions { get; set; } = true;
+    public bool CompressRecoveredCopies { get; set; }
     public bool LegacyUpgradeNoticeSeen { get; set; }
     public int ModsInstalled { get; set; }
     public int UpdatesApplied { get; set; }

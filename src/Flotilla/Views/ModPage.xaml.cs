@@ -22,12 +22,20 @@ public partial class ModPage : UserControl
 
     public event Action? Closed;
     public event Action<ModTile>? InstallRequested;
+    public event Action<ModTile>? UnsubscribeRequested;
+    public event Action<ModTile>? UninstallRequested;
     public event Action<string>? TagRequested;
     public event Action<Steam.WorkshopCreator>? AuthorRequested;
     public event Action<ModTile>? OpenRequested;
     public event Action<ModTile, bool>? VoteRequested;
 
     public sealed record NewsRow(string Date, string Text);
+
+    public void ShowRemovalActions(bool workshop, bool localDownload)
+    {
+        UnsubscribeButton.Visibility = workshop ? Visibility.Visible : Visibility.Collapsed;
+        UninstallButton.Visibility = localDownload ? Visibility.Visible : Visibility.Collapsed;
+    }
 
     public void ShowNews(IEnumerable<Steam.ChangeNote> notes)
     {
@@ -131,5 +139,15 @@ public partial class ModPage : UserControl
     void OnOpenInSteam(object sender, RoutedEventArgs e)
     {
         if (DataContext is ModTile tile) Shell.OpenInSteam(tile.Id);
+    }
+
+    void OnUnsubscribe(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is ModTile tile) UnsubscribeRequested?.Invoke(tile);
+    }
+
+    void OnUninstall(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is ModTile tile) UninstallRequested?.Invoke(tile);
     }
 }

@@ -22,7 +22,6 @@ public partial class MainWindow : Window
         new("IconSonar", "Welcome to Flotilla",
             "Flotilla finds, installs and organises your UBOAT mods. It also helps you copy profiles, match a friend's setup and keep downloads in the right place. Take a quick look around, or bring this tour back later with F1.",
             [
-                "Flotilla uses the original app's settings and profiles and brings over data from earlier Import Test builds. Close old copies before opening this one.",
                 "Switching mods or applying a profile saves the changes straight away. Play UBOAT starts the game; it isn't an Apply button.",
                 "Close UBOAT and its launcher before changing mods. Flotilla reminds you if you forget.",
             ]),
@@ -37,7 +36,7 @@ public partial class MainWindow : Window
             "Click a mod to open its page, then press Install. In Settings, choose whether Steam or Flotilla handles the download.",
             [
                 "Needs these mods lists known requirements. When automatic requirement installs are on, Flotilla tries to install them and put them first. Click a credited creator's name to browse their work.",
-                "Install Workshop mods as Steam subscriptions is on by default in this build. Keep Steam open and signed in; Steam uses its Workshop library, even on another drive.",
+                "Install Workshop mods as Steam subscriptions is on by default. Keep Steam open and signed in. Steam uses its Workshop library, even on another drive.",
                 "Turn that setting off for new Flotilla local downloads. Switching either way doesn't convert mods already installed. Some mods still need an account that owns UBOAT or a DLC.",
             ]),
         new("IconInstalled", "Manage them in Installed",
@@ -71,13 +70,6 @@ public partial class MainWindow : Window
                 "Save your setup before joining a friend, then switch back afterward. The profile's mods turn on and become visible in order; the others turn off and stay installed. Profiles save the enabled list, not a full Hidden/Off snapshot.",
                 "A profile saves the enabled list, not a copy of every mod's files. Right-click it to share, update, rename, reorder or delete it.",
             ], Page: "installed"),
-        new("IconLayers", "Your existing profiles come along",
-            "Flotilla uses the original app's profile folder and copies in profiles from earlier Import Test builds once.",
-            [
-                "Profiles with the same name and same load order appear once. If the load orders differ, each profile gets its own copy.",
-                "The older Import Test folder stays in place. Copying profiles leaves your active setup alone.",
-                "Existing settings from the original app take precedence where the two copies differ.",
-            ], Page: "installed"),
         new("IconInstalled", "Hide without uninstalling",
             "Hidden keeps the mod's files and Steam subscription. It stays in Flotilla so you can find it with the Hidden filter and choose Off or On to bring it back.",
             [
@@ -92,7 +84,7 @@ public partial class MainWindow : Window
                 "A code uploads the shared mod list to Flotilla's existing sharing service. Sharing your current setup includes enabled mods, not your whole disabled library.",
                 "Codes don't include mod files. Friends need their own copies of manually installed local mods; your backups and edits aren't sent to them.",
                 "Friends press Use a code to compare and match the list. Steam subscriptions use Steam's version; an exact older version may not be available. Settings inside newer codes aren't applied here.",
-                "Web links may open regular Flotilla, so paste the code into this version. For a local file instead, use More > Export the mods that are on to a file.",
+                "To share a mod list as a file, choose More > Export enabled mods to a file.",
             ], Page: "installed"),
         new("IconDownload", "If an import needs another try",
             "Unresolved Workshop items are listed together, with their names, saved positions and reasons. The requested entries stay saved for later.",
@@ -101,7 +93,7 @@ public partial class MainWindow : Window
                 "An unavailable page doesn't prove a mod was deleted. Unlisted mods can work when Steam allows access; Flotilla can't bypass private or unavailable items.",
                 "Installed > More > Review unresolved imported mods brings the list back. A failed Steam import doesn't silently become a local download.",
             ], Page: "installed"),
-        new("IconBox", "Move old downloads into Steam",
+        new("IconBox", "Switch local Workshop downloads to Steam",
             "Already have Workshop mods downloaded locally by Flotilla? More > Repair active Workshop installs helps you use Steam copies instead.",
             [
                 "The repair gets and checks the Workshop copies first. It switches the active list only when all are ready, keeping the same order and saving a list backup.",
@@ -129,7 +121,13 @@ public partial class MainWindow : Window
                 "Right-click shows Roll back to the previous version only when this app has a backup record for that local download. Steam subscriptions and manual local mods don't have it.",
                 "Rollback tries to restore saved local files. If only a version record was saved, it attempts an older download, which may fail. It doesn't roll back the published Workshop item.",
                 "Flotilla doesn't intercept or back up Steam subscription updates. Keeping it open doesn't change that, and a share code can't give a friend your backup.",
-                "Backups live outside the Mods folder. Flotilla keeps existing backups and copies over older Import Test backups where there is no existing copy.",
+            ], Page: "installed"),
+        new("IconUpdate", "Save and restore recovered copies",
+            "Open Recovered Copies from a mod's menu to save its current files. For multiple mods, choose Installed > More > Back up mods.",
+            [
+                "Recovered Copies are available for local and Workshop mods. Settings > Folders > Recovered Copies can compress new backups over 10 MB.",
+                "Each copy is labeled ZIP or Folder. Flotilla checks disk space before restoring. A ZIP needs its matching checksum file.",
+                "A restored Workshop copy becomes a local mod and starts Off.",
             ], Page: "installed"),
         new("IconUpdate", "Staying up to date",
             "Flotilla checks the Workshop every time it starts.",
@@ -144,13 +142,13 @@ public partial class MainWindow : Window
                 "The cache option checks for changed mods when you press Play UBOAT. Switching a profile saves its list without running that launch-time cache check.",
                 "Install the mods a mod needs, warn about mods made for another UBOAT version, and check the game log after you play.",
                 "Data folder is UBOAT's user data location. In Installed > More, Open local mods folder and Open Workshop Folder go to the game's local and Steam mod folders.",
-                "Count me as a sailor is available in Settings. When enabled, it sends a random installation ID and this build's version to Flotilla's server every four minutes while open. Automatic error reports are disabled. The app update check has its own setting.",
+                "Count me as a sailor sends a random installation ID and your Flotilla version every four minutes while the app is open. The update check has its own setting.",
             ], Page: "settings"),
         new("IconPlay", "Ready to dive",
             "Press Play UBOAT in the sidebar to start the game through Steam with your mods.",
             [
                 "Your mod changes are already saved. Play UBOAT launches the game through Steam; you don't need to press it just to apply a profile.",
-                "F1 brings this tour back, F5 refreshes the Workshop list, and Ctrl+1 to Ctrl+4 jump between Browse, Installed, Settings and Credits.",
+                "The refresh button or F5 refreshes the page you're on. Press F1 or click the question mark to reopen the tour. The sidebar buttons show shortcuts when you hover over them.",
                 "Credits has who makes Flotilla, and how to support it.",
             ]),
     ];
@@ -177,6 +175,19 @@ public partial class MainWindow : Window
         Title = $"Flotilla {Updater.Current}";
         LanguageCode.Text = AppLanguage.Current.Code.Split('-')[0].ToUpperInvariant();
         DataContext = library;
+        try { library.LoadSavedCollections(); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
+        { library.Status.Warn(error.Message); }
+        if (library.SavedCollections.Count > 0) library.RefreshCollectionSubscriptions();
+        CollectionsPage.SaveProfileRequested += SaveCollectionProfile;
+        CollectionsPage.ShareRequested += collection => _ = ShareAsync(collection.Mods, collection.Title);
+        CollectionsPage.ModOpened += tile =>
+        {
+            BrowseTab.IsChecked = true;
+            SetBrowseMode(collections: true, load: false);
+            Open(tile);
+        };
+        CollectionsPage.ShowInstalledRequested += ShowInInstalled;
         RestorePlacement();
 
         Browse.Opened += Open;
@@ -184,6 +195,17 @@ public partial class MainWindow : Window
         Browse.RetryRequested += () => _ = library.RefreshWorkshopAsync();
         Details.Closed += CloseMod;
         Details.InstallRequested += library.Install;
+        Details.UnsubscribeRequested += async tile =>
+        {
+            await InstalledPage.ConfirmWorkshopRemovalAsync(tile.Id, tile.Title);
+            RefreshModRemovalActions();
+        };
+        Details.UninstallRequested += async tile =>
+        {
+            await InstalledPage.ConfirmManagedDownloadRemovalAsync(tile.Id);
+            RefreshModRemovalActions();
+        };
+        library.InstalledRenumbered += RefreshModRemovalActions;
         Details.TagRequested += SearchTag;
         Details.AuthorRequested += ShowAuthor;
         Details.OpenRequested += Open;
@@ -227,6 +249,7 @@ public partial class MainWindow : Window
 
         Loaded += async (_, _) =>
         {
+            _ = library.RefreshSteamCollectionsAsync();
             var args = Environment.GetCommandLineArgs();
             if (args.FirstOrDefault(a => a.StartsWith("--tab=")) is { } tab) TabFor(tab[6..]).IsChecked = true;
             if (args.Contains(Updater.Updated))
@@ -238,7 +261,7 @@ public partial class MainWindow : Window
                 settings.Save();
             }
             if (!settings.TutorialSeen) ShowTour(0);
-            _ = WatchForUpdatesAsync();
+            if (!args.Contains(Featured.PreviewFlag)) _ = WatchForUpdatesAsync();
             _ = ShowDownloadsAsync();
             await library.StartAsync();
             if (library.IsBisecting)
@@ -252,7 +275,12 @@ public partial class MainWindow : Window
                 OnLink(link);
             }
         };
-        Activated += (_, _) => library.Rescan();
+        Activated += (_, _) =>
+        {
+            library.Rescan();
+            if (library.SavedCollections.Count > 0 || CollectionsPage.IsVisible) library.RefreshCollectionSubscriptions();
+            RefreshModRemovalActions();
+        };
         SourceInitialized += (_, _) => FitToScreen();
         StateChanged += (_, _) => FitToScreen();
         Closing += OnClosing;
@@ -273,8 +301,12 @@ public partial class MainWindow : Window
         switch (key)
         {
             case Key.F when control:
-                SearchBox.Focus();
-                SearchBox.SelectAll();
+                if (CollectionsPage.IsVisible) CollectionsPage.FocusSearch();
+                else
+                {
+                    SearchBox.Focus();
+                    SearchBox.SelectAll();
+                }
                 return true;
             case Key.D1 or Key.NumPad1 when control:
                 BrowseTab.IsChecked = true;
@@ -296,8 +328,7 @@ public partial class MainWindow : Window
                 ShowTour(0);
                 return true;
             case Key.F5:
-                library.Status.Say("Refreshing the Workshop list.");
-                _ = library.RefreshWorkshopAsync();
+                _ = RefreshPageAsync();
                 return true;
             case Key.Escape when SearchBox.IsKeyboardFocused && SearchBox.Text.Length > 0:
                 SearchBox.Clear();
@@ -316,6 +347,7 @@ public partial class MainWindow : Window
     void OnLibraryChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(Library.Tiles)) UpdateSearchHint();
+        if (e.PropertyName == nameof(Library.CollectionSubscriptions)) RefreshModRemovalActions();
     }
 
     void UpdateSearchHint() =>
@@ -341,6 +373,7 @@ public partial class MainWindow : Window
     void SearchTag(string tag)
     {
         BrowseTab.IsChecked = true;
+        SetBrowseMode(collections: false);
         CloseMod();
         SearchBox.Text = tag;
     }
@@ -348,6 +381,7 @@ public partial class MainWindow : Window
     void ShowAuthor(Steam.WorkshopCreator creator)
     {
         BrowseTab.IsChecked = true;
+        SetBrowseMode(collections: false);
         CloseMod();
         clearingSearch = true;
         SearchBox.Clear();
@@ -361,13 +395,37 @@ public partial class MainWindow : Window
         open = tile;
         Details.DataContext = tile;
         _ = tile.LoadCreatorsAsync();
-        Details.BackLabel = InstalledTab.IsChecked == true ? "Installed" : "Browse";
+        Details.BackLabel = InstalledTab.IsChecked == true ? "Installed"
+            : BrowseCollections.IsChecked == true ? "Collections" : "Browse";
         Details.ShowRequirements([]);
         Details.ShowNews([]);
         Details.ShowGameVersion(library.GameVersionKnown);
+        RefreshModRemovalActions();
         ShowView();
         _ = ShowRequirementsAsync(tile);
         _ = ShowNewsAsync(tile);
+    }
+
+    void RefreshModRemovalActions()
+    {
+        if (open is { } tile)
+            Details.ShowRemovalActions(library.CanUnsubscribeWorkshop(tile.Id), library.ManagedDownloadForDetails(tile.Id) is not null);
+    }
+
+    void ShowInInstalled(ulong id)
+    {
+        var copies = library.Installed.Where(mod => mod.WorkshopId == id && mod.Source != Mods.ModSource.Missing);
+        var mod = copies.FirstOrDefault(item => item.Source == Mods.ModSource.Steam) ?? copies.FirstOrDefault();
+        if (mod is null)
+        {
+            library.Status.Say(AppLanguage.Text("Missing on this PC"));
+            return;
+        }
+
+        InstalledTab.IsChecked = true;
+        CloseMod();
+        if (!InstalledPage.ShowsMod(mod)) SearchBox.Text = mod.Key;
+        InstalledPage.RevealMod(mod);
     }
 
     async Task ShowNewsAsync(ModTile tile)
@@ -415,8 +473,130 @@ public partial class MainWindow : Window
         Reveal(InstalledPage, installed && open is null);
         Reveal(SettingsPage, settings && open is null);
         Reveal(CreditsPage, credits && open is null);
-        Reveal(Browse, !installed && !settings && !credits && open is null);
-        SearchArea.Visibility = (settings || credits) && open is null ? Visibility.Hidden : Visibility.Visible;
+        Reveal(BrowseArea, !installed && !settings && !credits && open is null);
+        var collections = BrowseCollections.IsChecked == true;
+        Browse.Visibility = collections ? Visibility.Collapsed : Visibility.Visible;
+        CollectionsPage.Visibility = collections ? Visibility.Visible : Visibility.Collapsed;
+        SearchArea.Visibility = (settings || credits || !installed && collections) && open is null
+            ? Visibility.Hidden : Visibility.Visible;
+    }
+
+    void SetBrowseMode(bool collections, bool load = true)
+    {
+        BrowseMods.IsChecked = !collections;
+        BrowseCollections.IsChecked = collections;
+        CloseMod();
+        if (collections && load) _ = CollectionsPage.LoadBrowseAsync();
+    }
+
+    void OnBrowseMods(object sender, RoutedEventArgs e) => SetBrowseMode(collections: false);
+    void OnBrowseCollections(object sender, RoutedEventArgs e) => SetBrowseMode(collections: true);
+
+    void OnAddCollection(object sender, RoutedEventArgs e)
+    {
+        BrowseTab.IsChecked = true;
+        SetBrowseMode(collections: true);
+        CollectionsPage.FocusSearch();
+    }
+
+    async void OnSteamCollection(object sender, RoutedEventArgs e) => await OpenSteamCollectionAsync(sender);
+
+    async Task<Steam.WorkshopCollection?> OpenSteamCollectionAsync(object sender)
+    {
+        if (SteamCollectionOf(sender) is not { } card) return null;
+        BrowseTab.IsChecked = true;
+        SetBrowseMode(collections: true, load: false);
+        return await CollectionsPage.OpenSteamCollectionAsync(card);
+    }
+
+    static Steam.WorkshopCollectionCard? SteamCollectionOf(object sender) => sender is MenuItem item
+        ? item.CommandParameter as Steam.WorkshopCollectionCard
+        : (sender as FrameworkElement)?.DataContext as Steam.WorkshopCollectionCard;
+
+    async void OnSteamCollectionProfile(object sender, RoutedEventArgs e)
+    {
+        if (await OpenSteamCollectionAsync(sender) is { Mods.Count: > 0 } collection) SaveCollectionProfile(collection);
+    }
+
+    async void OnSteamCollectionCode(object sender, RoutedEventArgs e)
+    {
+        if (await OpenSteamCollectionAsync(sender) is { Mods.Count: > 0 } collection)
+            await ShareAsync(collection.Mods, collection.Title);
+    }
+
+    void OnSteamCollectionWorkshop(object sender, RoutedEventArgs e)
+    {
+        if (SteamCollectionOf(sender) is { } card) Shell.OpenInSteam(card.Id);
+    }
+
+    void OnSavedCollection(object sender, RoutedEventArgs e)
+    {
+        if (CollectionOf(sender) is not { } collection) return;
+        BrowseTab.IsChecked = true;
+        SetBrowseMode(collections: true);
+        CollectionsPage.ShowSaved(collection);
+    }
+
+    void OnCollectionMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        if (sender is not Button { DataContext: Steam.WorkshopCollection or Steam.WorkshopCollectionCard, ContextMenu: { } menu } button) return;
+        foreach (var item in menu.Items.OfType<MenuItem>()) item.CommandParameter = button.DataContext;
+    }
+
+    static Steam.WorkshopCollection? CollectionOf(object sender) => sender is MenuItem item
+        ? item.CommandParameter as Steam.WorkshopCollection
+        : (sender as FrameworkElement)?.DataContext as Steam.WorkshopCollection;
+
+    async void OnUpdateCollection(object sender, RoutedEventArgs e)
+    {
+        if (CollectionOf(sender) is not { } collection) return;
+        BrowseTab.IsChecked = true;
+        SetBrowseMode(collections: true, load: false);
+        await CollectionsPage.UpdateSavedAsync(collection);
+    }
+
+    void OnCollectionProfile(object sender, RoutedEventArgs e)
+    {
+        if (CollectionOf(sender) is { Mods.Count: > 0 } collection) SaveCollectionProfile(collection);
+    }
+
+    async void OnCollectionCode(object sender, RoutedEventArgs e)
+    {
+        if (CollectionOf(sender) is { } collection) await ShareAsync(collection.Mods, collection.Title);
+    }
+
+    void OnCollectionWorkshop(object sender, RoutedEventArgs e)
+    {
+        if (CollectionOf(sender) is { } collection) Shell.Open(Steam.WorkshopCollections.ItemPage(collection.Id));
+    }
+
+    void OnRemoveSavedCollection(object sender, RoutedEventArgs e)
+    {
+        if (CollectionOf(sender) is { } collection) CollectionsPage.RemoveSaved(collection);
+    }
+
+    async void OnReviewCollectionRemoval(object sender, RoutedEventArgs e)
+    {
+        if (CollectionOf(sender) is { } collection) await CollectionsPage.RemoveWithReviewAsync(collection);
+    }
+
+    async void SaveCollectionProfile(Steam.WorkshopCollection collection)
+    {
+        var title = collection.Title.Length > 90 ? collection.Title[..90] : collection.Title;
+        var name = await Ask(AppLanguage.Text("Save as profile"),
+            AppLanguage.Text("Save this collection's mod list and order as a profile."),
+            AppLanguage.Text("Save profile"), title, longest: 100,
+            check: value => library.FindProfile(value) is not null ? AppLanguage.Text("A profile already uses this name.") : null);
+        if (string.IsNullOrWhiteSpace(name)) return;
+        try
+        {
+            library.SaveCollectionProfile(name, collection);
+            library.Status.Say(AppLanguage.Text("Profile saved."));
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            library.Status.Warn(error.Message);
+        }
     }
 
     async void OfferRestart()
@@ -474,6 +654,7 @@ public partial class MainWindow : Window
                 SettingsPage.RefreshLanguage();
                 CreditsPage.RefreshLanguage();
                 Browse.RefreshLanguage();
+                CollectionsPage.RefreshLanguage();
                 Details.RefreshLanguage();
                 ShowSailors(sailorCount);
                 if (Library.Resting) OnRestingChanged();
@@ -489,6 +670,47 @@ public partial class MainWindow : Window
     }
 
     void OnHelp(object sender, RoutedEventArgs e) => ShowTour(0);
+
+    async void OnRefreshPage(object sender, RoutedEventArgs e) => await RefreshPageAsync();
+
+    async Task RefreshPageAsync()
+    {
+        if (!RefreshButton.IsEnabled) return;
+        if (library.Busy)
+        {
+            library.Status.Warn(AppLanguage.Text("Wait for the current mod operation to finish."));
+            return;
+        }
+        RefreshButton.IsEnabled = false;
+        try
+        {
+            if (open is { } tile)
+            {
+                Details.ShowGameVersion(library.GameVersionKnown);
+                RefreshModRemovalActions();
+                await Task.WhenAll(tile.LoadCreatorsAsync(fresh: true), ShowRequirementsAsync(tile), ShowNewsAsync(tile));
+            }
+            else if (InstalledTab.IsChecked == true)
+                library.Rescan(force: true);
+            else if (SettingsTab.IsChecked == true)
+                await SettingsPage.RefreshAsync();
+            else if (CreditsTab.IsChecked == true)
+                CreditsPage.RefreshLanguage();
+            else if (BrowseCollections.IsChecked == true)
+                await CollectionsPage.RefreshAsync();
+            else
+                await library.RefreshWorkshopAsync();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or HttpRequestException
+            or OperationCanceledException or JsonException)
+        {
+            library.Status.Warn(string.Format(AppLanguage.Text("Could not refresh the page: {0}"), error.Message));
+        }
+        finally
+        {
+            RefreshButton.IsEnabled = true;
+        }
+    }
 
     void ShowTour(int step)
     {

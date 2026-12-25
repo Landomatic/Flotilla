@@ -14,20 +14,25 @@ public sealed record Manifest(string Name, string Version, IReadOnlyList<string>
 
         try
         {
-            using var document = JsonDocument.Parse(File.ReadAllText(path), Lenient);
-            var root = document.RootElement;
-            return new Manifest(
-                root.Text("name").Trim(),
-                root.Text("version").Trim(),
-                GameVersionsOf(root),
-                (ulong)Math.Max(0, root.Number("steamFileId")),
-                root.Text("description").Trim(),
-                root.Text("assemblyName").Trim());
+            return Parse(File.ReadAllText(path));
         }
         catch (Exception e) when (e is JsonException or IOException or InvalidOperationException)
         {
             return null;
         }
+    }
+
+    internal static Manifest Parse(string json)
+    {
+        using var document = JsonDocument.Parse(json, Lenient);
+        var root = document.RootElement;
+        return new Manifest(
+            root.Text("name").Trim(),
+            root.Text("version").Trim(),
+            GameVersionsOf(root),
+            (ulong)Math.Max(0, root.Number("steamFileId")),
+            root.Text("description").Trim(),
+            root.Text("assemblyName").Trim());
     }
 
     static List<string> GameVersionsOf(JsonElement root)

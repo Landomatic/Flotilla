@@ -1,0 +1,218 @@
+<UserControl x:Class="Flotilla.Views.CollectionsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="clr-namespace:Flotilla.UI">
+    <UserControl.Resources>
+        <Style x:Key="ClearCollectionField" TargetType="Button" BasedOn="{StaticResource GhostButton}">
+            <Setter Property="Width" Value="36"/>
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="Margin" Value="6,0,0,0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="ToolTip" Value="{ui:Translate 'Clear search'}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+    <Grid Margin="26,8,22,20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition/>
+        </Grid.RowDefinitions>
+        <StackPanel Margin="0,0,0,12">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Margin="8,0,0,0"
+                        Click="OnFind" Content="{ui:Translate 'Search'}"/>
+                <Button DockPanel.Dock="Right" Style="{StaticResource ClearCollectionField}" Tag="{Binding Text, ElementName=BrowseQuery}"
+                        AutomationProperties.Name="{ui:Translate 'Clear search'}" Click="OnClearSearch">
+                    <Path Data="{StaticResource IconClose}" Style="{StaticResource Icon}" Width="12" Height="12"
+                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                </Button>
+                <TextBox x:Name="BrowseQuery" Style="{StaticResource Search}" Tag="Search collections by name, tag, or Steam profile link"
+                         AutomationProperties.Name="{Binding Tag, RelativeSource={RelativeSource Self}}" TextChanged="OnSearchTextChanged" KeyDown="OnFindKey"/>
+            </DockPanel>
+            <TextBlock x:Name="Feedback" TextWrapping="Wrap" Margin="0,6,0,0"
+                       AutomationProperties.LiveSetting="Polite"/>
+        </StackPanel>
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="2*"/>
+                <ColumnDefinition Width="14"/>
+                <ColumnDefinition Width="3*"/>
+            </Grid.ColumnDefinitions>
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                <TextBlock Margin="0,5,0,0" TextWrapping="Wrap" Foreground="{StaticResource Soft}"
+                           Text="{ui:Translate 'Add tag: before each tag. Example: Wolfpack tag:Gameplay tag:User Interface'}"/>
+                <WrapPanel Margin="0,6,0,0">
+                    <ToggleButton x:Name="ByOwner" Style="{StaticResource PillToggle}" Content="{ui:Translate 'Search by owner'}"
+                                  Margin="0,0,6,0" Click="OnOwnerMode"/>
+                    <ToggleButton x:Name="HideSubscribed" Style="{StaticResource PillToggle}" Content="{ui:Translate 'Hide Flotilla Collections'}"
+                                  ToolTip="{ui:Translate 'Hide collections added through Flotilla'}" Click="OnHideSubscribed"
+                                  Margin="0,0,6,0"/>
+                    <ToggleButton x:Name="TagsButton" Style="{StaticResource PillToggle}" Content="{ui:Translate 'Tags'}"
+                                  Click="OnTags" AutomationProperties.Name="{ui:Translate 'Tags'}"/>
+                    <Popup x:Name="TagsPopup" Placement="Bottom" PlacementTarget="{Binding ElementName=TagsButton}"
+                           IsOpen="{Binding IsChecked, ElementName=TagsButton, Mode=OneWay}" AllowsTransparency="True">
+                        <Border Background="{StaticResource Raised}" BorderBrush="{StaticResource CardLine}"
+                                BorderThickness="1" CornerRadius="{StaticResource Round}" Padding="12" Width="295"
+                                PreviewKeyDown="OnTagPanelKey">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Top">
+                                    <TextBlock TextWrapping="Wrap" Foreground="{StaticResource Soft}"
+                                               Text="{ui:Translate '+ Require, − exclude'}" Margin="0,0,0,8"/>
+                                    <TextBlock x:Name="DlcScopeHint" TextWrapping="Wrap" Visibility="Collapsed"
+                                               Foreground="{StaticResource Soft}" Margin="0,0,0,8"
+                                               Text="{ui:Translate 'Required DLC filters apply outside owner searches.'}"/>
+                                </StackPanel>
+                                <Button DockPanel.Dock="Bottom" Style="{StaticResource GhostButton}" Margin="0,8,0,0"
+                                        Content="{ui:Translate 'Clear tags'}" Click="OnClearTags"/>
+                                <Grid>
+                                    <TextBlock x:Name="TagsFeedback" TextWrapping="Wrap" Foreground="{StaticResource Soft}"/>
+                                    <ScrollViewer MaxHeight="340" VerticalScrollBarVisibility="Auto"
+                                                  HorizontalScrollBarVisibility="Disabled">
+                                        <ItemsControl x:Name="TagChoices">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <StackPanel>
+                                                        <Separator Style="{StaticResource {x:Static MenuItem.SeparatorStyleKey}}"
+                                                                   Visibility="{Binding StartsDlcGroup, Converter={StaticResource Visible}}"/>
+                                                        <TextBlock Text="{Binding Group}" FontWeight="SemiBold" Margin="0,8,0,2"
+                                                                   Visibility="{Binding HasGroup, Converter={StaticResource Visible}}"/>
+                                                        <Separator Style="{StaticResource {x:Static MenuItem.SeparatorStyleKey}}"
+                                                                   Visibility="{Binding StartsDlcGroup, Converter={StaticResource Visible}}"/>
+                                                        <DockPanel Margin="0,2">
+                                                            <ToggleButton DockPanel.Dock="Right" Style="{StaticResource PillToggle}"
+                                                                          Content="−" Tag="exclude" IsChecked="{Binding Excluded, Mode=OneWay}"
+                                                                          IsEnabled="{Binding CanFilter}" ToolTip="{Binding ExcludeLabel}" AutomationProperties.Name="{Binding ExcludeLabel}"
+                                                                          Click="OnTagChoice" Margin="4,0,0,0"/>
+                                                            <ToggleButton DockPanel.Dock="Right" Style="{StaticResource PillToggle}"
+                                                                          Content="+" Tag="require" IsChecked="{Binding Required, Mode=OneWay}"
+                                                                          IsEnabled="{Binding CanFilter}" ToolTip="{Binding RequireLabel}" AutomationProperties.Name="{Binding RequireLabel}"
+                                                                          Click="OnTagChoice" Margin="4,0,0,0"/>
+                                                            <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                                        </DockPanel>
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </Grid>
+                            </DockPanel>
+                        </Border>
+                    </Popup>
+                </WrapPanel>
+                <ComboBox x:Name="OwnerChoices" Margin="0,6,0,0" Visibility="Collapsed"
+                          DisplayMemberPath="Display" SelectionChanged="OnOwnerChoice"
+                          AutomationProperties.Name="{ui:Translate 'Choose a Steam owner'}"/>
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
+                    <Button x:Name="PreviousPage" Style="{StaticResource GhostButton}" Click="OnPrevious"
+                            Content="{ui:Translate 'Back'}" IsEnabled="False"/>
+                    <TextBlock x:Name="PageNumber" Margin="8,0" VerticalAlignment="Center"/>
+                    <Button x:Name="NextPage" Style="{StaticResource GhostButton}" Click="OnNext"
+                            Content="{ui:Translate 'Next'}" IsEnabled="False"/>
+                </StackPanel>
+                <ListBox x:Name="Results" Background="{StaticResource Card}" Foreground="{StaticResource Text}"
+                         BorderBrush="{StaticResource CardLine}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         SelectionChanged="OnSelection" ItemContainerStyle="{StaticResource Row}"
+                         AutomationProperties.Name="{ui:Translate 'Workshop collections'}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                          <Border Margin="2" BorderThickness="1" CornerRadius="{StaticResource Round}">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="BorderBrush" Value="Transparent"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsTracked}" Value="True">
+                                            <Setter Property="BorderBrush" Value="{StaticResource Warn}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <StackPanel Margin="8,7" ToolTip="{Binding Title}">
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Right" Padding="4,0,0,0" Background="Transparent"
+                                            Visibility="{Binding IsComplete, Converter={StaticResource Visible}}"
+                                            ToolTip="{ui:Translate 'Subscribed to all collection mods'}"
+                                            AutomationProperties.Name="{ui:Translate 'Subscribed to all collection mods'}">
+                                        <Path Data="{StaticResource IconCheck}" Style="{StaticResource Icon}" Width="13" Height="13"
+                                              Stroke="{StaticResource Warn}"/>
+                                    </Border>
+                                    <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"/>
+                                </DockPanel>
+                                <TextBlock Text="{Binding OwnerName}" TextTrimming="CharacterEllipsis" Foreground="{StaticResource Warn}"/>
+                                <TextBlock Text="{ui:Translate 'Added to Flotilla'}" Foreground="{StaticResource Warn}"
+                                           Visibility="{Binding IsTracked, Converter={StaticResource Visible}}"/>
+                                <TextBlock Text="{Binding SubscriptionCount}" Foreground="{StaticResource Soft}"/>
+                                <TextBlock Text="{Binding Description}" TextTrimming="CharacterEllipsis" Foreground="{StaticResource Soft}"/>
+                            </StackPanel>
+                          </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+            <Border Grid.Column="2" BorderBrush="{StaticResource CardLine}" BorderThickness="1" Background="{StaticResource Card}"
+                    CornerRadius="{StaticResource Round}" Padding="14">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <TextBlock x:Name="CollectionName" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap"
+                                   Text="{ui:Translate 'Select a collection to preview it'}"/>
+                        <Button x:Name="CollectionCurator" Style="{StaticResource Quiet}" HorizontalAlignment="Left"
+                                Foreground="{StaticResource Warn}" Visibility="Collapsed" Click="OnCurator"/>
+                        <TextBlock x:Name="CollectionDescription" Foreground="{StaticResource Soft}"
+                                   TextTrimming="CharacterEllipsis" Margin="0,6,0,0"/>
+                        <TextBlock x:Name="CollectionSummary" Foreground="{StaticResource Soft}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                        <TextBlock x:Name="CollectionSubscriptionCount" Foreground="{StaticResource Warn}" TextWrapping="Wrap"
+                                   Visibility="Collapsed" Margin="0,4,0,0"/>
+                        <WrapPanel x:Name="Actions" Margin="0,12,0,0" Visibility="Collapsed">
+                            <Button x:Name="SaveCollectionButton" Style="{StaticResource GhostButton}" Margin="0,0,6,6"
+                                    Click="OnSaveCollection" Content="{ui:Translate 'Subscribe to collection'}"/>
+                            <Button x:Name="SaveProfileButton" Style="{StaticResource GhostButton}" Margin="0,0,6,6"
+                                    Click="OnSaveProfile" Content="{ui:Translate 'Save as profile'}"/>
+                            <Button x:Name="ShareButton" Style="{StaticResource GhostButton}" Margin="0,0,6,6"
+                                    Click="OnShare" Content="{ui:Translate 'Make a code'}"/>
+                            <Button Style="{StaticResource GhostButton}" Margin="0,0,6,6" Click="OnWorkshop"
+                                    Content="{ui:Translate 'View on the Workshop'}"/>
+                            <Button x:Name="RemoveCollectionButton" Style="{StaticResource DangerButton}" Margin="0,0,6,6"
+                                    Click="OnRemoveCollection" Content="{ui:Translate 'Remove collection'}"/>
+                            <Button x:Name="ReviewRemovalButton" Style="{StaticResource DangerButton}" Margin="0,0,6,6"
+                                    Click="OnReviewRemoval" Content="{ui:Translate 'Remove collection and review mods…'}"/>
+                        </WrapPanel>
+                    </StackPanel>
+                    <ListBox x:Name="Mods" Background="Transparent" Foreground="{StaticResource Text}"
+                             BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             AutomationProperties.Name="{ui:Translate 'Mods in this collection'}">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem" BasedOn="{StaticResource Row}">
+                                <EventSetter Event="MouseDoubleClick" Handler="OnModDoubleClick"/>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel LastChildFill="True" Margin="0,5" Background="Transparent" ToolTip="{Binding Key}"
+                                           ContextMenuOpening="OnModMenuOpening">
+                                    <DockPanel.ContextMenu>
+                                        <ContextMenu>
+                                            <MenuItem Header="{ui:Translate 'Open mod in Flotilla'}" Tag="open" Click="OnOpenMod"/>
+                                            <MenuItem Header="{ui:Translate 'Show in Installed'}" Tag="installed" Click="OnShowInInstalled"/>
+                                            <MenuItem Header="{ui:Translate 'Install'}" Tag="install" Click="OnInstallMod"/>
+                                            <Separator/>
+                                            <MenuItem Header="{ui:Translate 'View on the Workshop'}" Tag="workshop" Click="OnModWorkshop"/>
+                                        </ContextMenu>
+                                    </DockPanel.ContextMenu>
+                                    <TextBlock DockPanel.Dock="Left" Text="{Binding Position}" Width="33" Foreground="{StaticResource Soft}"/>
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Availability}" Margin="10,0,0,0"
+                                               Style="{StaticResource PreviewAvailability}"/>
+                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

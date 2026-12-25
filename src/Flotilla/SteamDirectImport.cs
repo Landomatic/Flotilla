@@ -9,15 +9,22 @@ using Steamworks.Ugc;
 namespace Flotilla;
 
 // Steam is initialized only in a short-lived worker, never in the WPF process.
-internal static class SteamDirectImport
+internal static partial class SteamDirectImport
 {
     internal const string Worker = "--import-workshop-id";
     internal const string RemoveWorker = "--unsubscribe-workshop-id";
+    internal const string CollectionAddWorker = "--collection-subscribe-workshop-id";
+    internal const string CollectionRemoveWorker = "--collection-unsubscribe-workshop-id";
 
     internal static Task<ImportAttempt> SubscribeAsync(ulong id) => RunAsync(id, Worker);
     internal static Task<ImportAttempt> UnsubscribeAsync(ulong id) => RunAsync(id, RemoveWorker);
+    internal static Task<ImportAttempt> ChangeCollectionSubscriptionAsync(ulong id, ulong account, bool subscribe) =>
+        RunAsync(id, subscribe ? CollectionAddWorker : CollectionRemoveWorker, account);
 
-    static async Task<ImportAttempt> RunAsync(ulong id, string operation)
+    internal static bool IsWorker(string operation) =>
+        operation is Worker or RemoveWorker or CollectionAddWorker or CollectionRemoveWorker;
+
+    static async Task<ImportAttempt> RunAsync(ulong id, string operation, ulong account = 0)
     {
         if (Environment.ProcessPath is not { } exe) return new(false, "Cannot locate the Steam import worker.");
         var start = new ProcessStartInfo(exe)
@@ -27,6 +34,7 @@ internal static class SteamDirectImport
         };
         start.ArgumentList.Add(operation);
         start.ArgumentList.Add(id.ToString(CultureInfo.InvariantCulture));
+        if (account != 0) start.ArgumentList.Add(account.ToString(CultureInfo.InvariantCulture));
         using var process = Process.Start(start);
         if (process is null) return new(false, "Could not start the Steam import worker.");
         var output = process.StandardOutput.ReadToEndAsync();
@@ -52,16 +60,24 @@ internal static class SteamDirectImport
 
     internal static async Task<int> WorkAsync(string[] args)
     {
-        if (args.Length != 2 || !ulong.TryParse(args[1], out var id) || id == 0) return 2;
+        var collection = args[0] is CollectionAddWorker or CollectionRemoveWorker;
+        ulong account = 0;
+        if (args.Length != (collection ? 3 : 2) || !ulong.TryParse(args[1], out var id) || id == 0
+            || collection && (!ulong.TryParse(args[2], out account) || account == 0)) return 2;
         ImportAttempt result;
         try
         {
             SteamClient.Init(494840, false);
             try
             {
-                result = args[0] == RemoveWorker
-                    ? await RemoveAsync(id)
-                    : await InstallAsync(id);
+                result = collection && SteamClient.SteamId.Value != account
+                    ? new(false, "The Steam account changed. Open Collections and try again.")
+                    : args[0] switch
+                    {
+                        RemoveWorker or CollectionRemoveWorker => await RemoveAsync(id),
+                        CollectionAddWorker => await SubscribeOnlyAsync(id, account),
+                        _ => await InstallAsync(id)
+                    };
             }
             finally { SteamClient.Shutdown(); }
         }
@@ -85,13 +101,7 @@ internal static class SteamDirectImport
         // Querying may work while the public Web API fails. Do not require it
         // to succeed before asking Steam to subscribe by the supplied ID.
         var item = new Item(id);
-        return await DirectSubscription.RunAsync(id, async () =>
-        {
-            var details = await Pump(Item.GetAsync(id, 0), TimeSpan.FromSeconds(20));
-            return details is { Result: Result.OK } known
-                ? new SteamItemCheck(true, (uint)known.ConsumerApp, known.IsBanned, known.Title)
-                : new SteamItemCheck(false);
-        }, () => SubscriptionRetry.RunAsync(() => item.IsSubscribed,
+        return await DirectSubscription.RunAsync(id, () => ReadItemAsync(id), () => SubscriptionRetry.RunAsync(() => item.IsSubscribed,
             () => Pump(item.Subscribe(), TimeSpan.FromSeconds(30)), () => Task.Delay(1000)), async () =>
         {
         item.Download(true);
@@ -108,6 +118,29 @@ internal static class SteamDirectImport
         }
         return null;
         });
+    }
+
+    static async Task<ImportAttempt> SubscribeOnlyAsync(ulong id, ulong account)
+    {
+        var item = new Item(id);
+        var added = false;
+        var result = await DirectSubscription.RunAsync(id, () => ReadItemAsync(id), async () =>
+        {
+            if (item.IsSubscribed) return true;
+            var wasSubscribed = Flotilla.Steam.SteamLibrary.CurrentSubscriptions(account)?.Contains(id) == true;
+            var subscribed = await Pump(item.Subscribe(), TimeSpan.FromSeconds(30));
+            added = subscribed && !wasSubscribed;
+            return subscribed;
+        }, () => Task.FromResult<string?>(null));
+        return result with { AddedSubscription = result.Success && added };
+    }
+
+    static async Task<SteamItemCheck> ReadItemAsync(ulong id)
+    {
+        var details = await Pump(Item.GetAsync(id, 0), TimeSpan.FromSeconds(20));
+        return details is { Result: Result.OK } known
+            ? new SteamItemCheck(true, (uint)known.ConsumerApp, known.IsBanned, known.Title)
+            : new SteamItemCheck(false);
     }
 
     static async Task<T> Pump<T>(Task<T> task, TimeSpan timeout)

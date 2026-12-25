@@ -17,14 +17,18 @@ public partial class SettingsView : UserControl
         RefreshLanguage();
         IsVisibleChanged += async (_, _) =>
         {
-            if (!IsVisible || DataContext is not Library library) return;
-
-            RefreshLanguage();
-            ResetFolder.Visibility = library.Settings.DataFolder is { Length: > 0 } ? Visibility.Visible : Visibility.Collapsed;
-
-            ShowCacheSize(await Task.Run(library.CacheSize));
-            ShowBackupSize(await Task.Run(library.BackupSize));
+            if (IsVisible) await RefreshAsync();
         };
+    }
+
+    public async Task RefreshAsync()
+    {
+        if (DataContext is not Library library) return;
+        RefreshLanguage();
+        ResetFolder.Visibility = library.Settings.DataFolder is { Length: > 0 } ? Visibility.Visible : Visibility.Collapsed;
+        var sizes = await Task.WhenAll(Task.Run(library.CacheSize), Task.Run(library.BackupSize));
+        ShowCacheSize(sizes[0]);
+        ShowBackupSize(sizes[1]);
     }
 
     public void RefreshLanguage()
@@ -64,6 +68,18 @@ public partial class SettingsView : UserControl
     void OnDeleteBackups(object sender, RoutedEventArgs e)
     {
         if (Library.DeleteBackups()) ShowBackupSize(0);
+    }
+
+    void OnOpenRecoveryFolder(object sender, RoutedEventArgs e) => Library.OpenRecoveredModsFolder();
+
+    void OnDeleteRecoveredCopies(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            new DeleteRecoveredCopiesWindow(Library, Library.AllRecoveredCopies()) { Owner = Window.GetWindow(this) }.ShowDialog();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        { Library.Status.Warn(string.Format(AppLanguage.Text("Could not read the recovered copies: {0}"), error.Message)); }
     }
 
     public event Action? TourRequested;

@@ -4,11 +4,9 @@ Flotilla manages UBOAT mods, load order, saved profiles, and shared setups. This
 
 ## Download and run
 
-Get the Windows x64 Easy-Start ZIP from [Releases](https://github.com/Landomatic/Flotilla/releases). Close the previous instance, extract the ZIP into a new folder, and run `Flotilla.exe`. The ZIP includes English and Turkish start guides. The app is self-contained.
+Get the Windows x64 ZIP from [Releases](https://github.com/Landomatic/Flotilla/releases). Close Flotilla if it is open, extract the ZIP into a new folder, and run `Flotilla.exe`. The ZIP includes a multilingual quick-start guide. The app is self-contained.
 
-The 1.99.0 upgrade preview uses the original Flotilla data folder. On first run it copies compatible profiles, settings and backups from Import Test. Original settings win when both copies have a preference. Close all older copies before starting the preview. The app shares the game's active mod setup and Steam subscriptions with earlier builds.
-
-## Changes since 0.1.11
+## Features
 
 - **Installed** loads only rows near the visible part of the list. Search refreshes after a short pause. Use the × to clear the Installed query and resume its filters.
 - **Load order** can be changed by dragging the dots or clicking a position number, typing a new number, and pressing Enter. Filtered lists use positions from the full order.
@@ -18,7 +16,7 @@ The 1.99.0 upgrade preview uses the original Flotilla data folder. On first run 
 
 Browse and Installed both have a clear search button. The Tour covers the current menus. Creator credits refresh uploader-only cache entries sooner and still rely on the official Steam creator panel.
 
-**Settings > Check now** checks the stable releases in this repository. Enable background checks in Settings if you want them. Drafts and prereleases stay out of that update feed. The original executable still needs a one-time replacement or a bridge release from Harry149's repository.
+**Settings > Check now** checks the stable releases in this repository. Enable background checks in Settings if you want them. Drafts and prereleases stay out of that update feed.
 
 ## Build and test
 
@@ -29,8 +27,6 @@ dotnet publish src/Flotilla/Flotilla.csproj -c Release -r win-x64 --self-contain
 ```
 
 Run each console test project in `tests` with `dotnet run --project <project-path> -c Release`. Steam removal tests use simulated responses and temporary files.
-
-The [0.1.11 author changelog](Flotilla-0.1.11-Author-Changelog.txt) and [test notes](Flotilla-ImportTest-0.1.11-Test-Notes.txt) document the earlier review build.
 
 ## Writing release notes for the update popup
 

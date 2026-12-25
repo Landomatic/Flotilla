@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Media;
 using Flotilla.Mods;
 using Flotilla.UI;
@@ -45,10 +46,12 @@ public sealed class ProfilePreviewWindow : Window
         buttons.Children.Add(close);
         DockPanel.SetDock(buttons, Dock.Bottom); panel.Children.Add(buttons);
         var view = new GridView();
-        foreach (var column in new[] { ("#", "Position", 42d), ("Mod", "Name", 265d), ("ID / folder", "Key", 150d),
-            ("Availability", "Availability", 175d),
-            ("Current setup", "LocalizedState", 120d), ("Installed version", "Version", 160d) })
-            view.Columns.Add(new GridViewColumn { Header = AppLanguage.Text(column.Item1), DisplayMemberBinding = new System.Windows.Data.Binding(column.Item2), Width = column.Item3 });
+        view.Columns.Add(Column("#", nameof(ProfilePreviewRow.Position), 42));
+        view.Columns.Add(Column("Mod", nameof(ProfilePreviewRow.Name), 265));
+        view.Columns.Add(Column("ID / folder", nameof(ProfilePreviewRow.Key), 150));
+        view.Columns.Add(Column("Availability", nameof(ProfilePreviewRow.Availability), 175, "PreviewAvailability"));
+        view.Columns.Add(Column("Current setup", nameof(ProfilePreviewRow.LocalizedState), 120, "PreviewActivation"));
+        view.Columns.Add(Column("Installed version", nameof(ProfilePreviewRow.Version), 160));
         var list = new ListView { ItemsSource = rows, View = view,
             Background = (Brush)Application.Current.FindResource("Card"), Foreground = Foreground };
         list.SetResourceReference(ItemsControl.ItemContainerStyleProperty, "ProfilePreviewRow");
@@ -71,5 +74,19 @@ public sealed class ProfilePreviewWindow : Window
         }
         panel.Children.Add(list);
         Content = panel;
+    }
+
+    static GridViewColumn Column(string label, string path, double width, string? style = null)
+    {
+        var column = new GridViewColumn { Header = AppLanguage.Text(label), Width = width };
+        if (style is null) column.DisplayMemberBinding = new Binding(path);
+        else
+        {
+            var text = new FrameworkElementFactory(typeof(TextBlock));
+            text.SetBinding(TextBlock.TextProperty, new Binding(path));
+            text.SetResourceReference(FrameworkElement.StyleProperty, style);
+            column.CellTemplate = new DataTemplate { VisualTree = text };
+        }
+        return column;
     }
 }

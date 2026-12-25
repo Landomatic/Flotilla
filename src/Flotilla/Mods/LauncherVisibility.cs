@@ -7,7 +7,8 @@ namespace Flotilla.Mods;
 
 public sealed record ParkedMod(string Key, ModSource Source, string Original, string Parked);
 public sealed record LocalCopyConflict(ParkedMod Entry, string InstalledVersion, string HiddenVersion);
-public sealed record RecoveredModCopy(string Path, string Version, DateTime RecoveredUtc);
+public sealed record RecoveredModCopy(string Path, string Version, DateTime RecoveredUtc, ulong? WorkshopId = null,
+    string Name = "", bool IsZip = false, bool ChecksumMissing = false);
 public sealed record VisibilityRecord(List<string> HiddenSteam, List<ParkedMod> Local);
 
 public sealed class LocalRestoreFolderOccupiedException(string modKey)
@@ -18,7 +19,7 @@ public sealed class LocalRestoreFolderOccupiedException(string modKey)
 
 // Local files are parked outside Mods, never deleted. Steam uses disabled_locally
 // only for Hidden, independently of whether the mod is loaded in modlist.txt.
-public sealed class LauncherVisibility(string mods, string appData)
+public sealed partial class LauncherVisibility(string mods, string appData)
 {
     public string HoldingFolder => Path.Combine(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(mods)))!, "Flotilla hidden mods");
     string RecoveryFolder => Path.Combine(Path.GetDirectoryName(HoldingFolder)!, "Flotilla recovered mods");
@@ -68,17 +69,20 @@ public sealed class LauncherVisibility(string mods, string appData)
             throw new IOException("The local copies changed. Refresh the Installed list and try again.");
         ValidateTree(entry.Original);
         ValidateTree(entry.Parked);
-        var keptPath = NewRecoveryPath(entry.Key);
-        var moves = new List<(string From, string To)> { (restoreHidden ? entry.Original : entry.Parked, keptPath) };
+        var other = restoreHidden ? entry.Original : entry.Parked;
+        var keptPath = NewRecoveryPath(RecoveryFolder, entry.Key, Manifest.Read(other));
+        var moves = new List<(string From, string To)> { (other, keptPath) };
         if (restoreHidden) moves.Add((entry.Parked, entry.Original));
         record.Local.Remove(entry);
         ApplyCopyMoves(moves, record);
         return keptPath;
     }
 
-    string NewRecoveryPath(string key) => Path.Combine(RecoveryFolder, Guid.NewGuid().ToString("N"), key);
+    public IReadOnlyList<RecoveredModCopy> AllRecoveredCopies() =>
+        RecoveredCopies(null).Concat(RecoveredWorkshopCopies()).OrderByDescending(copy => copy.RecoveredUtc)
+            .ThenBy(copy => copy.Path, Keys).ToList();
 
-    public IReadOnlyList<RecoveredModCopy> RecoveredCopies(string key)
+    public IReadOnlyList<RecoveredModCopy> RecoveredCopies(string? key)
     {
         var root = new DirectoryInfo(RecoveryFolder);
         if (!root.Exists) return [];
@@ -86,9 +90,17 @@ public sealed class LauncherVisibility(string mods, string appData)
         var copies = new List<RecoveredModCopy>();
         foreach (var batch in root.EnumerateDirectories())
         {
-            if (!Guid.TryParseExact(batch.Name, "N", out _) || (batch.Attributes & FileAttributes.ReparsePoint) != 0) continue;
-            var path = Path.Combine(batch.FullName, key);
-            if (DirectChild(path, batch.FullName, key) && ReadRecoveredCopy(path, batch) is { } copy) copies.Add(copy);
+            if (!IsRecoveryBatchName(batch.Name) || (batch.Attributes & FileAttributes.ReparsePoint) != 0) continue;
+            if (key is null)
+            {
+                foreach (var directory in batch.EnumerateDirectories())
+                    if (ReadRecoveredCopy(directory.FullName, batch) is { } copy) copies.Add(copy);
+            }
+            else
+            {
+                var path = Path.Combine(batch.FullName, key);
+                if (DirectChild(path, batch.FullName, key) && ReadRecoveredCopy(path, batch) is { } copy) copies.Add(copy);
+            }
         }
         return copies.OrderByDescending(copy => copy.RecoveredUtc).ThenBy(copy => copy.Path, Keys).ToList();
     }
@@ -96,25 +108,23 @@ public sealed class LauncherVisibility(string mods, string appData)
     static RecoveredModCopy? ReadRecoveredCopy(string path, DirectoryInfo batch)
     {
         var folder = new DirectoryInfo(path);
-        if (!folder.Exists || (folder.Attributes & FileAttributes.ReparsePoint) != 0
-            || !File.Exists(Path.Combine(path, "Manifest.json"))) return null;
-        // The containing GUID folder is created when Flotilla recovers the copy,
-        // whereas moving the mod folder itself preserves its original timestamps.
-        return new(path, Manifest.Read(path)?.Version ?? "", batch.CreationTimeUtc);
+        if (!folder.Exists || (folder.Attributes & FileAttributes.ReparsePoint) != 0) return null;
+        var isZip = !File.Exists(Path.Combine(path, "Manifest.json"));
+        if (isZip && !IsRegularFile(Path.Combine(path, RecoveryArchive))) return null;
+        var manifest = isZip ? ReadRecoveryArchiveManifest(path) : Manifest.Read(path);
+        // Legacy wrappers were created at recovery time. New wrappers also retain that time after copying to another drive.
+        var recoveredUtc = RecoveryBatchDate(batch.Name) ?? batch.CreationTimeUtc;
+        return new(path, manifest?.Version ?? "", recoveredUtc, Name: manifest?.Name ?? "",
+            IsZip: isZip, ChecksumMissing: isZip && !IsRegularFile(Path.Combine(path, RecoveryChecksum)));
     }
 
-    public void RestoreRecoveredCopy(ModFolder current, RecoveredModCopy selected)
+    public void RestoreRecoveredCopy(ModFolder current, RecoveredModCopy selected, Action? verify = null)
     {
-        if (current.Source is not (ModSource.Local or ModSource.Download) || current.Path is null)
+        if (current.Source is not (ModSource.Local or ModSource.Download) || current.Path is null || selected.WorkshopId is not null)
             throw new IOException("Only a local mod folder can be swapped with a recovered copy.");
-        var batch = new DirectoryInfo(Path.GetDirectoryName(selected.Path)!);
-        if (!Guid.TryParseExact(batch.Name, "N", out _) || !DirectChild(batch.FullName, RecoveryFolder, batch.Name)
-            || !DirectChild(selected.Path, batch.FullName, current.Key))
+        if (!Keys.Equals(Path.GetFileName(selected.Path), current.Key))
             throw new IOException("The selected copy is outside this mod's recovery folder.");
-        ValidateParents(batch.FullName);
-        if (ReadRecoveredCopy(selected.Path, batch) != selected)
-            throw new IOException("The recovered copy changed. Open the list again and choose a copy.");
-        ValidateTree(selected.Path);
+        var recoveryPath = ValidateRecoveryEntry(selected, forRestore: true);
 
         var record = Read();
         var entry = record.Local.FirstOrDefault(item => Keys.Equals(item.Key, current.Key));
@@ -125,28 +135,39 @@ public sealed class LauncherVisibility(string mods, string appData)
             || parked && Directory.Exists(original))
             throw new IOException("The current mod location changed. Refresh the Installed list and try again.");
         ValidateTree(currentPath);
-        var moves = new List<(string From, string To)> { (currentPath, NewRecoveryPath(current.Key)) };
+        var moves = new List<(string From, string To)>
+        {
+            (currentPath, NewRecoveryPath(RecoveryFolder, current.Key, Manifest.Read(currentPath)))
+        };
         var recordChanged = false;
         if (!parked && entry is not null)
         {
             if (Directory.Exists(entry.Parked))
             {
                 ValidateTree(entry.Parked);
-                moves.Add((entry.Parked, NewRecoveryPath(current.Key)));
+                moves.Add((entry.Parked, NewRecoveryPath(RecoveryFolder, current.Key, Manifest.Read(entry.Parked))));
             }
             recordChanged = record.Local.Remove(entry);
         }
-        moves.Add((selected.Path, currentPath));
-        ApplyCopyMoves(moves, recordChanged ? record : null);
+        WithStagedRecovery(recoveryPath, staged =>
+        {
+            verify?.Invoke();
+            moves.Add((staged, currentPath));
+            ApplyCopyMoves(moves, recordChanged ? record : null);
+        });
     }
 
-    void ApplyCopyMoves(List<(string From, string To)> moves, VisibilityRecord? next)
+    void ApplyCopyMoves(List<(string From, string To)> moves, VisibilityRecord? next,
+        IEnumerable<string>? capture = null, Action? verify = null, Action? save = null)
     {
         var writes = new Dictionary<string, byte[]>(Keys);
         if (next is not null) writes.Add(RecordFile, Encode(next));
-        using var change = new Change(writes, moves, [], Path.Combine(appData, "visibility backups"),
-            false, RecordFile, writeRecordAfterMoves: true);
+        using var change = new Change(writes, moves, capture ?? [], Path.Combine(appData, "visibility backups"),
+            false, RecordFile, writeRecordAfterMoves: true, deferCapturedRollback: true);
         change.Apply();
+        verify?.Invoke();
+        if (save is not null) change.BeginCapturedWrite();
+        save?.Invoke();
         change.Commit();
     }
 
@@ -233,6 +254,11 @@ public sealed class LauncherVisibility(string mods, string appData)
     static void ValidateTree(string path)
     {
         if (!File.Exists(Path.Combine(path, "Manifest.json"))) throw new IOException("No Manifest.json was found. This may be a data folder and was kept.");
+        ValidateUnlinkedTree(path);
+    }
+
+    static void ValidateUnlinkedTree(string path)
+    {
         for (var parent = new DirectoryInfo(path); parent is not null; parent = parent.Parent)
             if ((parent.Attributes & FileAttributes.ReparsePoint) != 0) throw new IOException("Linked folders cannot be hidden or restored automatically.");
         var pending = new Stack<string>(); pending.Push(path);
@@ -261,6 +287,7 @@ public sealed class LauncherVisibility(string mods, string appData)
         readonly HashSet<string> written = new(Keys);
         readonly string recordFile;
         readonly bool writeRecordAfterMoves;
+        bool restoreCaptured;
         bool applied;
         bool committed;
         public bool SteamChanged { get; }
@@ -268,11 +295,13 @@ public sealed class LauncherVisibility(string mods, string appData)
         public string BackupFolder { get; }
 
         internal Change(Dictionary<string, byte[]> writes, List<(string From, string To)> moves,
-            IEnumerable<string> capture, string backups, bool steamChanged, string recordFile, bool writeRecordAfterMoves = false)
+            IEnumerable<string> capture, string backups, bool steamChanged, string recordFile, bool writeRecordAfterMoves = false,
+            bool deferCapturedRollback = false)
         {
             this.writes = writes; this.moves = moves; SteamChanged = steamChanged;
             this.recordFile = recordFile;
             this.writeRecordAfterMoves = writeRecordAfterMoves;
+            restoreCaptured = !deferCapturedRollback;
             foreach (var path in writes.Keys.Concat(capture).Distinct(Keys)) before[path] = File.Exists(path) ? File.ReadAllBytes(path) : null;
             BackupFolder = Path.Combine(backups, DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N"));
         }
@@ -315,6 +344,7 @@ public sealed class LauncherVisibility(string mods, string appData)
         }
 
         public void Commit() { if (!applied) throw new InvalidOperationException("Change was not applied."); committed = true; }
+        internal void BeginCapturedWrite() => restoreCaptured = true;
 
         public void Dispose()
         {
@@ -330,7 +360,7 @@ public sealed class LauncherVisibility(string mods, string appData)
             foreach (var (path, bytes) in before)
                 try
                 {
-                    if (writes.ContainsKey(path) && !written.Contains(path)) continue;
+                    if (writes.ContainsKey(path) ? !written.Contains(path) : !restoreCaptured) continue;
                     if (Path.GetFileName(path) == "launcher-visibility.json" && failures.Count > 0) continue;
                     if (written.Contains(path) && (!File.Exists(path) || !File.ReadAllBytes(path).SequenceEqual(writes[path])))
                         throw new IOException("A file changed outside Flotilla and was kept: " + path);

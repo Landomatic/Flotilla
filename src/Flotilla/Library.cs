@@ -63,6 +63,8 @@ public sealed partial class Library : Observable
     public ObservableCollection<ProfileItem> Profiles { get; } = [];
     public IReadOnlyList<ModTile> Tiles { get; private set => Set(ref field, value); } = [];
     public IReadOnlyList<ulong> FeaturedIds { get; private set => Set(ref field, value); } = [];
+    public IReadOnlyDictionary<ulong, ModTile> FeaturedSteamItems { get; private set => Set(ref field, value); } =
+        new Dictionary<ulong, ModTile>();
     public string? WorkshopError { get; private set => Set(ref field, value); }
     public event Action? InstalledRenumbered;
     public string InstalledSummary { get; private set => Set(ref field, value); } = "";
@@ -582,16 +584,47 @@ public sealed partial class Library : Observable
 
     async Task WatchFeaturedAsync()
     {
-        var featured = new Featured(Web.Client);
-        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1));
+        var preview = Environment.GetCommandLineArgs().Contains(Featured.PreviewFlag);
+        var folder = Path.GetDirectoryName(Environment.ProcessPath) ?? AppContext.BaseDirectory;
+        var featured = new Featured(Web.Client, preview ? Path.Combine(folder, Featured.PreviewPlaylist) : null);
+        var nextLookup = new Dictionary<ulong, DateTimeOffset>();
+        using var timer = new PeriodicTimer(preview ? TimeSpan.FromSeconds(5) : TimeSpan.FromMinutes(1));
         do
         {
             if (Resting) continue;
             try
             {
-                if (await featured.ReadAsync() is { } ids && !ids.SequenceEqual(FeaturedIds)) FeaturedIds = ids;
+                if (await featured.ReadAsync() is { } ids && !ids.SequenceEqual(FeaturedIds))
+                {
+                    var kept = ids.ToHashSet();
+                    FeaturedSteamItems = FeaturedSteamItems.Where(pair => kept.Contains(pair.Key)).ToDictionary();
+                    foreach (var removed in nextLookup.Keys.Where(id => !kept.Contains(id)).ToList()) nextLookup.Remove(removed);
+                    FeaturedIds = ids;
+                }
+
+                var catalogue = Tiles.Select(tile => tile.Id).ToHashSet();
+                var now = DateTimeOffset.UtcNow;
+                var missing = FeaturedIds.Where(id => !catalogue.Contains(id) && nextLookup.GetValueOrDefault(id) <= now)
+                    .Take(50).ToList();
+                if (missing.Count == 0) continue;
+                foreach (var id in missing) nextLookup[id] = now.AddMinutes(5);
+                using var request = new CancellationTokenSource(TimeSpan.FromSeconds(25));
+                var resolved = await featured.ResolveAsync(missing, SteamDirectImport.ReadFeaturedItemsAsync, request.Token);
+                var cards = FeaturedSteamItems.ToDictionary();
+                var changed = false;
+                foreach (var item in resolved)
+                {
+                    if (!cards.TryGetValue(item.Id, out var previous) || previous.Item.Title != item.Title ||
+                        previous.Item.Description != item.Description || previous.Item.PreviewUrl != item.PreviewUrl)
+                    {
+                        cards[item.Id] = new ModTile(item);
+                        changed = true;
+                    }
+                    if (item.PreviewUrl.Length > 0) nextLookup[item.Id] = now.AddHours(1);
+                }
+                if (changed) FeaturedSteamItems = cards;
             }
-            catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { }
+            catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException or UnauthorizedAccessException) { }
         } while (await timer.WaitForNextTickAsync());
     }
 
@@ -949,7 +982,8 @@ public sealed partial class Library : Observable
         var body = ModPack.Write(setup);
         if (body.Length > Community.MaxShare)
         {
-            Status.Warn($"{setup.Count:N0} mods is too many for a share code. Use \"Export the mods that are on to a file\" in the ... menu on Installed, and send the file instead.");
+            Status.Warn(string.Format(AppLanguage.Text("A share code cannot hold {0:N0} mods. On Installed, open More and choose {1}."),
+                setup.Count, AppLanguage.Text("Export enabled mods to a file")));
             return null;
         }
         try
@@ -1048,7 +1082,8 @@ public sealed partial class Library : Observable
         Save();
     }
 
-    public bool Save(string reason = "Changed mods", string? removedWorkshopKey = null)
+    public bool Save(string reason = "Changed mods", string? removedWorkshopKey = null,
+        IReadOnlySet<string>? removedWorkshopKeys = null)
     {
         if (GameIsRunning())
         {
@@ -1076,7 +1111,7 @@ public sealed partial class Library : Observable
                 SteamLibrary.SubscriptionFiles().ToList(), Settings.SyncSteamOrder,
                 [Paths.ModList, Path.Combine(Paths.AppData, "order.txt"), Path.Combine(Paths.Game, "Launcher", "launcherdata")]);
             change.Apply();
-            modList.Save(Installed.Select(m => (m.Key, m.Enabled)), removedWorkshopKey);
+            modList.Save(Installed.Select(m => (m.Key, m.Enabled)), removedWorkshopKey, removedWorkshopKeys);
             change.Commit();
             if (change.SteamChanged)
             {
@@ -1135,37 +1170,52 @@ public sealed partial class Library : Observable
         return attempt;
     }
 
-    public async Task RemoveWorkshopAsync(InstalledMod mod)
+    public bool CanUnsubscribeWorkshop(ulong id) => id > 0 && !awaitingWorkshopRemoval.Contains(id) &&
+        (Installed.Any(mod => mod.Source == ModSource.Steam && mod.WorkshopId == id)
+            || SteamLibrary.CurrentSubscriptions()?.Contains(id) == true);
+
+    public async Task RemoveWorkshopAsync(ulong id, string name, ulong? account)
     {
-        if (mod.Source != ModSource.Steam || !Installed.Contains(mod)) return;
+        if (SteamLibrary.CollectionAccount() != account)
+        {
+            Status.Warn(AppLanguage.Text("The Steam account changed. Review the mod and try again."));
+            return;
+        }
+        if (!CanUnsubscribeWorkshop(id)) return;
         if (Busy) { Status.Warn("Wait for the current mod operation to finish."); return; }
         if (GameIsRunning()) { Status.Warn(AppLanguage.Text("Close UBOAT and its launcher before removing mods.")); return; }
 
+        var key = ModFolder.SteamPrefix + id;
+        var folder = Installed.FirstOrDefault(mod => mod.Source == ModSource.Steam && mod.WorkshopId == id)?.Folder
+            ?? new ModFolder(key, ModSource.Steam, null, null);
         Importing = true;
-        Status.Work("Uninstalling Workshop mod", $"Waiting for Steam to unsubscribe from {mod.Name}");
+        Status.Work("Uninstalling Workshop mod", $"Waiting for Steam to unsubscribe from {name}");
         try
         {
-            var result = await BulkModRemoval.RunAsync([mod.Folder], SteamDirectImport.UnsubscribeAsync, GameIsRunning);
+            var result = await BulkModRemoval.RunAsync([folder], workshopId => account is { } verified
+                ? SteamDirectImport.ChangeCollectionSubscriptionAsync(workshopId, verified, subscribe: false)
+                : SteamDirectImport.UnsubscribeAsync(workshopId), GameIsRunning);
             if (result.Failures.FirstOrDefault() is { } failure)
             {
-                Status.Warn($"Couldn't unsubscribe from {mod.Name}. {failure.Reason}");
+                Status.Warn($"Couldn't unsubscribe from {name}. {failure.Reason}");
                 return;
             }
 
             // Steam may confirm before its content directory disappears from disk.
-            awaitingWorkshopRemoval.Add(mod.WorkshopId!.Value);
+            awaitingWorkshopRemoval.Add(id);
             var current = Installed.FirstOrDefault(m => m.Source == ModSource.Steam
-                && m.Key.Equals(mod.Key, StringComparison.OrdinalIgnoreCase));
+                && m.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
             if (current is not null) Installed.Remove(current);
-            if (Save($"Unsubscribed from {mod.Name}", removedWorkshopKey: mod.Key))
-                Status.Say($"Unsubscribed from {mod.Name}. Steam removes the Workshop files.");
+            if (Save($"Unsubscribed from {name}", removedWorkshopKey: key))
+                Status.Say($"Unsubscribed from {name}. Steam removes the Workshop files.");
             else
-                Status.Warn($"Steam unsubscribed from {mod.Name}, but Flotilla couldn't update the launcher list. {Status.Message}");
+                Status.Warn($"Steam unsubscribed from {name}, but Flotilla couldn't update the launcher list. {Status.Message}");
             SyncTiles();
+            RefreshCollectionSubscriptions();
         }
         catch (System.ComponentModel.Win32Exception e)
         {
-            Status.Warn($"Couldn't start the Steam unsubscribe for {mod.Name}. {e.Message}");
+            Status.Warn($"Couldn't start the Steam unsubscribe for {name}. {e.Message}");
         }
         finally { Importing = false; Status.Idle(); }
     }
@@ -1843,19 +1893,19 @@ public sealed partial class Library : Observable
         SyncTiles();
     }
 
-    public void Rescan()
+    public void Rescan(bool force = false)
     {
         var found = Scan();
         var hidden = visibility.HiddenKeys(SteamLibrary.SubscriptionFiles().ToList());
         var conflicts = visibility.LocalCopyConflicts();
         var merged = MergeModFolders(found.Keys);
-        var unchanged = merged.Count == Installed.Count && merged.Zip(Installed).All(pair =>
+        var unchanged = !force && merged.Count == Installed.Count && merged.Zip(Installed).All(pair =>
             pair.First.Key == pair.Second.Key
             && ModActivationRules.FromSaved(pair.First.Enabled, hidden.Contains(pair.First.Key), found.GetValueOrDefault(pair.First.Key)?.Source ?? ModSource.Missing) == pair.Second.Activation
             && conflicts.GetValueOrDefault(pair.First.Key) == pair.Second.CopyConflict
             && (found.GetValueOrDefault(pair.First.Key)?.Source ?? ModSource.Missing) == pair.Second.Source);
 
-        if (!unchanged) Reload();
+        if (!unchanged) Reload(found, hidden, conflicts);
         _ = CheckGameLogAsync();
     }
 
@@ -1864,7 +1914,8 @@ public sealed partial class Library : Observable
         var workshop = SteamLibrary.WorkshopFolders().SelectMany(folder => ModFolder.Scan("", folder)).ToList();
         if (awaitingWorkshopRemoval.Count > 0)
         {
-            awaitingWorkshopRemoval.IntersectWith(workshop.Select(m => m.WorkshopId ?? 0));
+            var recorded = SteamLibrary.CurrentSubscriptions() ?? [];
+            awaitingWorkshopRemoval.IntersectWith(workshop.Select(m => m.WorkshopId ?? 0).Concat(recorded));
             workshop.RemoveAll(m => m.WorkshopId is { } id && awaitingWorkshopRemoval.Contains(id));
         }
 
@@ -1880,7 +1931,11 @@ public sealed partial class Library : Observable
         var found = Scan();
         var hidden = visibility.HiddenKeys(SteamLibrary.SubscriptionFiles().ToList());
         var conflicts = visibility.LocalCopyConflicts();
+        Reload(found, hidden, conflicts);
+    }
 
+    void Reload(Dictionary<string, ModFolder> found, HashSet<string> hidden, Dictionary<string, LocalCopyConflict> conflicts)
+    {
         Installed.Clear();
         foreach (var (key, enabled) in MergeModFolders(found.Keys))
         {

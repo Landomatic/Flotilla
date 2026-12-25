@@ -26,17 +26,24 @@
 
                         <StackPanel Margin="32,0,28,0" VerticalAlignment="Center">
                             <TextBlock Text="{Binding DataContext.Label, ElementName=Hero}" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource AccentText}"/>
-                            <TextBlock Text="{Binding Title}" Margin="0,6,0,0" FontFamily="{StaticResource Display}" FontStretch="{StaticResource DisplayStretch}" FontWeight="SemiBold"
+                            <TextBlock Text="{Binding DataContext.Title, ElementName=Hero}" Margin="0,6,0,0" FontFamily="{StaticResource Display}" FontStretch="{StaticResource DisplayStretch}" FontWeight="SemiBold"
                                        FontSize="44" LineHeight="48" LineStackingStrategy="BlockLineHeight" TextTrimming="CharacterEllipsis"/>
                             <TextBlock Text="{Binding Summary}" Margin="0,8,0,0" MaxWidth="520" MaxHeight="44" HorizontalAlignment="Left"
                                        FontSize="15" LineHeight="22" LineStackingStrategy="BlockLineHeight" TextWrapping="Wrap" TextTrimming="WordEllipsis"
                                        Foreground="{StaticResource Soft}"/>
                             <StackPanel Orientation="Horizontal" Margin="0,20,0,0">
                                 <Button Style="{StaticResource Primary}" Content="{ui:Translate Action, IsPath=True}" IsEnabled="{Binding CanInstall}" Tag="{Binding Progress}"
+                                        Visibility="{Binding DataContext.IsUboatMod, ElementName=Hero, Converter={StaticResource Visible}}"
                                         MinWidth="120" Click="OnHeroInstall"/>
-                                <Button Style="{StaticResource GhostButton}" Content="{ui:Translate 'View details'}" Margin="10,0,0,0" Click="OnHeroOpen"/>
-                                <Path Data="{StaticResource IconUsers}" Style="{StaticResource Icon}" Stroke="{StaticResource Muted}" Width="14" Height="14" Margin="20,0,7,0"/>
-                                <TextBlock Text="{Binding Subscribers}" VerticalAlignment="Center" FontSize="13" Foreground="{StaticResource Soft}"/>
+                                <Button Style="{StaticResource GhostButton}" Content="{ui:Translate 'View details'}" Margin="10,0,0,0" Click="OnHeroOpen"
+                                        Visibility="{Binding DataContext.IsUboatMod, ElementName=Hero, Converter={StaticResource Visible}}"/>
+                                <Button Style="{StaticResource GhostButton}" Content="{ui:Translate 'Open in Steam'}" Click="OnHeroOpen"
+                                        Visibility="{Binding DataContext.IsSteamItem, ElementName=Hero, Converter={StaticResource Visible}}"/>
+                                <StackPanel Orientation="Horizontal"
+                                            Visibility="{Binding DataContext.IsUboatMod, ElementName=Hero, Converter={StaticResource Visible}}">
+                                    <Path Data="{StaticResource IconUsers}" Style="{StaticResource Icon}" Stroke="{StaticResource Muted}" Width="14" Height="14" Margin="20,0,7,0"/>
+                                    <TextBlock Text="{Binding Subscribers}" VerticalAlignment="Center" FontSize="13" Foreground="{StaticResource Soft}"/>
+                                </StackPanel>
                             </StackPanel>
                         </StackPanel>
 
@@ -70,7 +77,7 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Button Click="OnHeroDot" Cursor="Hand" ToolTip="{ui:Translate &quot;Show this mod&quot;}" AutomationProperties.Name="Show featured mod">
+                            <Button Click="OnHeroDot" Cursor="Hand" ToolTip="{ui:Translate &quot;Show this featured item&quot;}" AutomationProperties.Name="{ui:Translate 'Show this featured item'}">
                                 <Button.Template>
                                     <ControlTemplate TargetType="Button">
                                         <Border Background="Transparent" Padding="6">

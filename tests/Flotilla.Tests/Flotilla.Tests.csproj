@@ -21,6 +21,8 @@
     <Compile Include="../../src/Flotilla/Mods/*.cs" />
     <Compile Include="../../src/Flotilla/Steam/*.cs" />
     <Compile Include="../../src/Flotilla/Text/BBCode.cs" />
+    <Compile Include="../../src/Flotilla/UI/AppLanguage.cs" />
+    <EmbeddedResource Include="../../src/Flotilla/UI/Translations.txt" LogicalName="Flotilla.Translations.txt" />
   </ItemGroup>
 
 </Project>

@@ -12,6 +12,7 @@ public sealed class InstalledMod(ModFolder folder) : Observable
     public string Key => Folder.Key;
     public ModSource Source => Folder.Source;
     public bool IsLocalCopy => Source is ModSource.Local or ModSource.Download;
+    public bool HasRecoveryMenu => IsLocalCopy || Source == ModSource.Steam;
     public BitmapSource? LocalThumbnail => localThumbnail.Value;
     public ulong? WorkshopId => Folder.WorkshopId;
 

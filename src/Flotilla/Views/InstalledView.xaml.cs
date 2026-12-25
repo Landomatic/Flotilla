@@ -9,6 +9,7 @@ using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
 using System.Windows.Threading;
 using Flotilla.Mods;
+using Flotilla.Steam;
 using Flotilla.UI;
 using Microsoft.Win32;
 
@@ -169,6 +170,17 @@ public partial class InstalledView : UserControl
         searchDelay.Stop();
         if (query.Length == 0) ApplyFilter();
         else searchDelay.Start();
+    }
+
+    public bool ShowsMod(InstalledMod mod) => Order.Items.Contains(mod);
+
+    public void RevealMod(InstalledMod mod)
+    {
+        searchDelay.Stop();
+        ApplyFilter();
+        if (!Order.Items.Contains(mod)) return;
+        Order.SelectedItem = mod;
+        Order.ScrollIntoView(mod);
     }
 
     public void SetProfileFilter(ProfileItem? item)
@@ -435,9 +447,9 @@ public partial class InstalledView : UserControl
         if (ModOf(sender) is { Folder.Path: { } path }) Shell.Open(path);
     }
 
-    void OnRecoveredCopies(object sender, RoutedEventArgs e)
+    async void OnRecoveredCopies(object sender, RoutedEventArgs e)
     {
-        if (ModOf(sender) is not { IsLocalCopy: true } mod) return;
+        if (ModOf(sender) is not { HasRecoveryMenu: true } mod) return;
         IReadOnlyList<RecoveredModCopy> copies;
         try { copies = Library.RecoveredCopies(mod); }
         catch (Exception e2) when (e2 is System.IO.IOException or UnauthorizedAccessException)
@@ -445,9 +457,39 @@ public partial class InstalledView : UserControl
             Library.Status.Warn(string.Format(AppLanguage.Text("Could not read the recovered copies: {0}"), e2.Message));
             return;
         }
-        var dialog = new RecoveredCopiesWindow(mod.Name, copies) { Owner = Window.GetWindow(this) };
-        if (dialog.ShowDialog() == true && dialog.SelectedCopy is { } selected) Library.RestoreRecoveredCopy(mod, selected);
+        var dialog = new RecoveredCopiesWindow(mod.Name, copies, mod.Source == ModSource.Steam,
+            () => Library.SaveCurrentCopyAsync(mod), () => Library.RecoveredCopies(mod), Library) { Owner = Window.GetWindow(this) };
+        if (dialog.ShowDialog() != true || dialog.SelectedCopy is not { } selected) return;
+        if (selected.WorkshopId is not null) await Library.RestoreWorkshopCopyAsync(selected);
+        else await Library.RestoreRecoveredCopyAsync(mod, selected);
     }
+
+    async void OnAllRecoveredCopies(object sender, RoutedEventArgs e)
+    {
+        IReadOnlyList<RecoveredModCopy> copies;
+        try { copies = Library.AllRecoveredCopies(); }
+        catch (Exception error) when (error is System.IO.IOException or UnauthorizedAccessException)
+        {
+            Library.Status.Warn(string.Format(AppLanguage.Text("Could not read the recovered copies: {0}"), error.Message));
+            return;
+        }
+        var dialog = new RecoveredCopiesWindow(AppLanguage.Text("Recovered Copies"), copies,
+            reload: Library.AllRecoveredCopies, library: Library, showNames: true)
+        { Owner = Window.GetWindow(this) };
+        if (dialog.ShowDialog() != true || dialog.SelectedCopy is not { } selected) return;
+        if (selected.WorkshopId is not null)
+        {
+            await Library.RestoreWorkshopCopyAsync(selected);
+            return;
+        }
+        var key = System.IO.Path.GetFileName(selected.Path);
+        var local = Library.Installed.FirstOrDefault(mod => mod.IsLocalCopy && mod.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
+        if (local is not null) await Library.RestoreRecoveredCopyAsync(local, selected);
+        else Library.Status.Warn(AppLanguage.Text("Install the local mod before restoring one of its recovered copies."));
+    }
+
+    void OnBackUpMods(object sender, RoutedEventArgs e) =>
+        new BulkBackupWindow(Library) { Owner = Window.GetWindow(this) }.ShowDialog();
 
     void OnOpenWorkshop(object sender, RoutedEventArgs e)
     {
@@ -461,6 +503,7 @@ public partial class InstalledView : UserControl
     void OnOpenFolder(object sender, RoutedEventArgs e) => Library.OpenModsFolder();
     void OnOpenWorkshopFolder(object sender, RoutedEventArgs e) => Library.OpenWorkshopFolder();
     void OnOpenHiddenFolder(object sender, RoutedEventArgs e) => Library.OpenHiddenModsFolder();
+    void OnOpenRecoveredFolder(object sender, RoutedEventArgs e) => Library.OpenRecoveredModsFolder();
 
     void OnUpdateAll(object sender, RoutedEventArgs e) => Library.UpdateAll();
 
@@ -554,12 +597,7 @@ public partial class InstalledView : UserControl
 
         if (mod.Source == ModSource.Steam)
         {
-            if (Library.Busy) { Library.Status.Warn("Wait for the current mod operation to finish."); return; }
-            if (Library.GameIsRunning()) { Library.Status.Warn(AppLanguage.Text("Close UBOAT and its launcher before removing mods.")); return; }
-            if (MessageBox.Show(Window.GetWindow(this),
-                string.Format(AppLanguage.Text("Unsubscribe from {0}? Steam will remove its Workshop files. You may need access to subscribe again if it's private or unlisted."), mod.Name),
-                AppLanguage.Text("Uninstall Workshop mod"), MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK)
-                await Library.RemoveWorkshopAsync(mod);
+            if (mod.WorkshopId is > 0 and var id) await ConfirmWorkshopRemovalAsync(id, mod.Name);
             return;
         }
 
@@ -573,6 +611,33 @@ public partial class InstalledView : UserControl
         mod.Confirming = true;
         await Task.Delay(TimeSpan.FromSeconds(4));
         mod.Confirming = false;
+    }
+
+    public async Task ConfirmWorkshopRemovalAsync(ulong id, string name)
+    {
+        if (!CanStartRemoval() || !Library.CanUnsubscribeWorkshop(id)) return;
+        var account = SteamLibrary.CollectionAccount();
+        if (MessageBox.Show(Window.GetWindow(this),
+            string.Format(AppLanguage.Text("Unsubscribe from {0}? Steam will remove its Workshop files. You may need access to subscribe again if it's private or unlisted."), name),
+            AppLanguage.Text("Uninstall Workshop mod"), MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK)
+            await Library.RemoveWorkshopAsync(id, name, account);
+    }
+
+    public async Task ConfirmManagedDownloadRemovalAsync(ulong id)
+    {
+        if (!CanStartRemoval() || Library.ManagedDownloadForDetails(id) is not { } mod) return;
+        if (MessageBox.Show(Window.GetWindow(this),
+            string.Format(AppLanguage.Text("Uninstall the local download of {0}? Its mod folder will go to the Recycle Bin."), mod.Name),
+            AppLanguage.Text("Uninstall"), MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK)
+            await Library.RemoveManagedDownloadFromDetailsAsync(mod);
+    }
+
+    bool CanStartRemoval()
+    {
+        if (Library.Busy) { Library.Status.Warn(AppLanguage.Text("Wait for the current mod operation to finish.")); return false; }
+        if (!Library.GameIsRunning()) return true;
+        Library.Status.Warn(AppLanguage.Text("Close UBOAT and its launcher before removing mods."));
+        return false;
     }
 
     void OnListKey(object sender, KeyEventArgs e)

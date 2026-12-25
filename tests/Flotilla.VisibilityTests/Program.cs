@@ -105,18 +105,26 @@ foreach (var restoreHidden in new[] { false, true })
 using (var resetSteam = visibility.Begin([new(steam, ModActivation.Off)], [vdfPath], false))
 { resetSteam.Apply(); resetSteam.Commit(); }
 
+var originalBackup = visibility.RecoveredCopies(local.Key).Single(copy => copy.Version == "2.1");
+var originalBatch = Path.GetDirectoryName(originalBackup.Path)!;
+var legacyBatch = Path.Combine(Path.GetDirectoryName(originalBatch)!, Guid.NewGuid().ToString("N"));
+Directory.Move(originalBatch, legacyBatch);
 var recovered = visibility.RecoveredCopies(local.Key);
 Check(recovered.Count == 2 && recovered.Select(copy => copy.Version).ToHashSet().SetEquals(["1.0", "2.1"])
     && recovered[0].RecoveredUtc >= recovered[1].RecoveredUtc, "the existing recovery folders are listed by date and version");
 var chosen = recovered.Single(copy => copy.Version == "2.1");
 var untouched = recovered.Single(copy => copy != chosen);
+Check(Path.GetDirectoryName(chosen.Path) == legacyBatch
+    && Path.GetFileName(Path.GetDirectoryName(untouched.Path))!.StartsWith($"{local.Key} - 1.0 - "),
+    "existing GUID and readable local backups appear together");
 File.WriteAllText(Path.Combine(localPath, "Manifest.json"), "{\"version\":\"3.0\"}");
 visibility.RestoreRecoveredCopy(local, chosen);
 var afterRecovery = visibility.RecoveredCopies(local.Key);
 Check(Manifest.Read(localPath)?.Version == "2.1" && afterRecovery.Contains(untouched)
     && afterRecovery.Any(copy => copy.Version == "3.0"),
     "restoring a selected copy preserves the previous installed copy and every other recovery");
-try { visibility.RestoreRecoveredCopy(local, chosen); Check(false, "a stale recovered entry was accepted"); }
+Check(afterRecovery.Contains(chosen), "the selected recovery stays available after restoration");
+try { visibility.RestoreRecoveredCopy(local, chosen with { Version = "stale" }); Check(false, "a stale recovered entry was accepted"); }
 catch (IOException) { Check(Manifest.Read(localPath)?.Version == "2.1", "a stale choice leaves the installed copy in place"); }
 
 using (var hide = visibility.Begin([new(local, ModActivation.Hidden)], [vdfPath], false))
@@ -136,9 +144,230 @@ File.WriteAllText(Path.Combine(localPath, "Manifest.json"), "{\"version\":\"4.0\
 var fromArchive = visibility.RecoveredCopies(local.Key).Single(copy => copy.Version == "3.0");
 visibility.RestoreRecoveredCopy(local, fromArchive);
 Check(Manifest.Read(localPath)?.Version == "3.0"
-    && visibility.RecoveredCopies(local.Key).Select(copy => copy.Version).ToHashSet().SetEquals(["1.0", "2.1", "4.0"])
+    && visibility.RecoveredCopies(local.Key).Select(copy => copy.Version).ToHashSet().SetEquals(["1.0", "2.1", "3.0", "4.0"])
     && !visibility.LocalCopyConflicts().ContainsKey(local.Key),
     "restoring an archived version keeps both current copies when a Hidden conflict is pending");
+
+var manualCount = visibility.RecoveredCopies(local.Key).Count;
+var currentManifest = File.ReadAllText(Path.Combine(localPath, "Manifest.json"));
+visibility.SaveCurrentCopy(local);
+visibility.SaveCurrentCopy(local);
+Check(visibility.RecoveredCopies(local.Key).Count == manualCount + 2
+    && File.ReadAllText(Path.Combine(localPath, "Manifest.json")) == currentManifest
+    && visibility.EstimateCopy(local) > 0, "manual local saves keep the source and make independent entries for the same version");
+try { visibility.SaveCurrentCopy(local, sourceStillReady: () => false); Check(false, "a changing source was backed up"); }
+catch (IOException)
+{
+    Check(visibility.RecoveredCopies(local.Key).Count == manualCount + 2, "failed saves publish no partial recovery");
+}
+
+var workshopRoot = Directory.CreateDirectory(Path.Combine(root, "Workshop")).FullName;
+var steamPath = Directory.CreateDirectory(Path.Combine(workshopRoot, "4321")).FullName;
+var workshopManifest = Path.Combine(steamPath, "Manifest.json");
+File.WriteAllText(workshopManifest, "{\"name\":\"Workshop test\",\"version\":\"1.0\"}");
+var workshopMod = new ModFolder("steam:4321", ModSource.Steam, steamPath, Manifest.Read(steamPath));
+visibility.SaveCurrentCopy(workshopMod, workshopRoot);
+var firstWorkshopBatch = Path.GetDirectoryName(visibility.RecoveredWorkshopCopies(4321).Single().Path)!;
+Directory.Move(firstWorkshopBatch, Path.Combine(Path.GetDirectoryName(firstWorkshopBatch)!, Guid.NewGuid().ToString("N")));
+File.WriteAllText(workshopManifest, "{\"name\":\"Workshop test\",\"version\":\"2.0\"}");
+visibility.SaveCurrentCopy(workshopMod, workshopRoot);
+var workshopCopies = visibility.RecoveredWorkshopCopies();
+Check(workshopCopies.Count == 2 && workshopCopies.All(copy => copy.WorkshopId == 4321 && copy.Name == "Workshop test"),
+    "Workshop archives retain ID and version in the standalone list");
+var namedWorkshop = workshopCopies.Single(copy => copy.Version == "2.0");
+Check(Path.GetFileName(Path.GetDirectoryName(namedWorkshop.Path))!.StartsWith("Workshop test - 2.0 - "),
+    "new Workshop recovery folders display the name and version");
+Directory.SetCreationTimeUtc(Path.GetDirectoryName(namedWorkshop.Path)!, new DateTime(2001, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+Check(visibility.RecoveredWorkshopCopies(4321).Contains(namedWorkshop), "a copied backup keeps its date from its readable folder name");
+Directory.Move(steamPath, Path.Combine(root, "WorkshopNoLongerInstalled"));
+var restoredKey = LauncherVisibility.WorkshopLocalKey(4321);
+var restoredPath = Path.Combine(mods, restoredKey);
+var restoreList = Path.Combine(root, "restore-list.txt");
+File.WriteAllText(restoreList, "steam:4321");
+var firstWorkshop = workshopCopies.Single(copy => copy.Version == "1.0");
+var secondWorkshop = workshopCopies.Single(copy => copy.Version == "2.0");
+visibility.RestoreWorkshopCopy(firstWorkshop, [restoreList], () => { }, key =>
+    Check(key == restoredKey && File.ReadAllText(restoreList) == "steam:4321", "Workshop restore receives a distinct Off key"));
+Check(Manifest.Read(restoredPath) is { Version: "1.0", SteamId: 4321 }
+    && File.ReadAllText(Path.Combine(firstWorkshop.Path, "Manifest.json")).Contains("1.0"),
+    "restores a Workshop backup as a local mod after Steam files disappear and keeps the archive");
+try
+{
+    var validation = 0;
+    visibility.RestoreWorkshopCopy(secondWorkshop, [restoreList], () =>
+    {
+        if (++validation == 1) return;
+        File.WriteAllText(restoreList, "launcher changed it");
+        throw new IOException();
+    }, _ => { });
+    Check(false, "a concurrent launcher edit was accepted");
+}
+catch (IOException)
+{
+    Check(Manifest.Read(restoredPath)?.Version == "1.0" && File.ReadAllText(restoreList) == "launcher changed it",
+        "a failed Workshop restore rolls back folders and keeps a concurrent launcher edit");
+}
+visibility.RestoreWorkshopCopy(secondWorkshop, [], () => { }, _ => { });
+Check(Manifest.Read(restoredPath)?.Version == "2.0" && visibility.RecoveredCopies(restoredKey).Any(copy => copy.Version == "1.0")
+    && visibility.RecoveredWorkshopCopies(4321).SequenceEqual(workshopCopies),
+    "replacing a restored Workshop mod saves the previous local copy and keeps all original snapshots");
+
+var combined = visibility.AllRecoveredCopies();
+var localRecovery = visibility.RecoveredCopies(local.Key).First();
+Check(combined.Contains(localRecovery) && workshopCopies.All(combined.Contains) && combined.Count > workshopCopies.Count,
+    "the all-mod recovery list includes local and Workshop archives together");
+Check(visibility.OpenableRecoveryFolder(localRecovery) == localRecovery.Path && visibility.RecoveredCopySize(localRecovery) > 0,
+    "opening a selected recovery and estimating its size use only its validated folder");
+var recycled = Path.Combine(root, "recycled-fixture");
+visibility.RecycleRecoveredCopy(localRecovery, path => Directory.Move(path, recycled));
+Check(Directory.Exists(recycled) && !visibility.AllRecoveredCopies().Contains(localRecovery)
+    && !Directory.Exists(Path.GetDirectoryName(localRecovery.Path))
+    && visibility.AllRecoveredCopies().Count == combined.Count - 1
+    && workshopCopies.All(visibility.AllRecoveredCopies().Contains)
+    && Directory.Exists(localPath) && Directory.Exists(restoredPath),
+    "recycling one recovery leaves installed mods and every other recovery in place");
+try
+{
+    visibility.RecycleRecoveredCopy(localRecovery with { Path = localPath }, _ => throw new Exception("unsafe path reached recycle"));
+    Check(false, "a live mod folder could be recycled");
+}
+catch (IOException) { Check(Directory.Exists(localPath), "an installed path cannot be recycled through recovered copies"); }
+
+Check(!System.Text.Json.JsonSerializer.Deserialize<Flotilla.Settings>("{}")!.CompressRecoveredCopies,
+    "older settings load with compression off");
+var zipLocalPath = Directory.CreateDirectory(Path.Combine(mods, "ZipLocal")).FullName;
+var zipLocal = new ModFolder("ZipLocal", ModSource.Local, zipLocalPath, null);
+var zipManifest = Path.Combine(zipLocalPath, "Manifest.json");
+File.WriteAllText(zipManifest, """{"name":"ZIP local test","version":"1.0"}""");
+var payload = Path.Combine(zipLocalPath, "payload.bin");
+var thresholdPayload = new byte[10_000_000 - new FileInfo(zipManifest).Length];
+File.WriteAllBytes(payload, thresholdPayload);
+visibility.SaveCurrentCopy(zipLocal, compress: true);
+var exactCutoff = visibility.RecoveredCopies(zipLocal.Key).Single();
+Check(File.Exists(Path.Combine(exactCutoff.Path, "Manifest.json")), "exactly 10 MB stays a folder");
+var largePayload = new byte[11_000_000];
+new Random(42).NextBytes(largePayload);
+File.WriteAllBytes(payload, largePayload);
+File.WriteAllText(zipManifest, """{"name":"ZIP local test","version":"1.1"}""");
+visibility.SaveCurrentCopy(zipLocal, compress: true);
+Check(File.Exists(Path.Combine(visibility.RecoveredCopies(zipLocal.Key).Single(copy => copy.Version == "1.1").Path, "Manifest.json")),
+    "ZIPs that would take more space stay as folders");
+Array.Clear(largePayload);
+largePayload[500] = 42;
+File.WriteAllBytes(payload, largePayload);
+Directory.CreateDirectory(Path.Combine(zipLocalPath, "Empty folder"));
+File.WriteAllText(zipManifest, """{"name":"ZIP local test","version":"2.0"}""");
+visibility.SaveCurrentCopy(zipLocal);
+File.WriteAllText(zipManifest, """{"name":"ZIP local test","version":"2.1"}""");
+visibility.SaveCurrentCopy(zipLocal, compress: true);
+var localZip = visibility.RecoveredCopies(zipLocal.Key).Single(copy => copy.Version == "2.1");
+var zipFile = Path.Combine(localZip.Path, "Backup.zip");
+var checksumFile = Path.Combine(localZip.Path, "Backup.sha256");
+var zipSpace = visibility.EstimateRecoveryRestore(localZip);
+Check(localZip.IsZip && !localZip.ChecksumMissing && !exactCutoff.IsZip
+    && zipSpace.Needed == visibility.EstimateCopy(zipLocal) && zipSpace.Available > 0
+    && visibility.EstimateRecoveryRestore(exactCutoff).Needed == 10_000_000,
+    "restore estimates use unpacked ZIP size or folder size and check free space on the staging volume");
+Check(!new RecoveryRestoreSpace(11_000_000, 10_000_000).Fits && new RecoveryRestoreSpace(10_000_000, 10_000_000).Fits,
+    "an estimate requires at least as many free bytes as the restore needs");
+Check(File.Exists(zipFile) && visibility.RecoveredCopySize(localZip) < 100_000
+    && visibility.AllRecoveredCopies().Contains(localZip)
+    && File.Exists(Path.Combine(visibility.RecoveredCopies(zipLocal.Key).Single(copy => copy.Version == "2.0").Path, "Manifest.json")),
+    "large local backups compress only when enabled and appear in both lists");
+File.WriteAllText(zipManifest, """{"name":"ZIP local test","version":"3.0"}""");
+File.WriteAllText(payload, "installed copy");
+var heldChecksum = Path.Combine(root, "held-checksum");
+File.Move(checksumFile, heldChecksum);
+var missingChecksum = visibility.RecoveredCopies(zipLocal.Key).Single(copy => copy.Version == "2.1");
+Check(missingChecksum is { IsZip: true, ChecksumMissing: true, Name: "ZIP local test" }
+    && visibility.AllRecoveredCopies().Contains(missingChecksum)
+    && visibility.OpenableRecoveryFolder(missingChecksum) == localZip.Path,
+    "a ZIP with no checksum is listed with metadata and can be opened in Explorer");
+try
+{
+    visibility.RestoreRecoveredCopy(zipLocal, localZip);
+    Check(false, "a ZIP with a newly missing checksum was restored");
+}
+catch (IOException error)
+{
+    Check(error.Message.Contains("Backup.sha256") && File.ReadAllText(payload) == "installed copy",
+        "a checksum removed after selection still blocks restore and leaves the installed copy in place");
+}
+File.Move(heldChecksum, checksumFile);
+Check(visibility.RecoveredCopies(zipLocal.Key).Contains(localZip), "putting the matching checksum back clears the warning on reload");
+using (var corruptZip = new FileStream(zipFile, FileMode.Open, FileAccess.Write))
+    corruptZip.WriteByte(0);
+try
+{
+    visibility.RestoreRecoveredCopy(zipLocal, localZip);
+    Check(false, "a changed ZIP was restored");
+}
+catch (IOException)
+{
+    Check(Manifest.Read(zipLocalPath)?.Version == "3.0" && File.ReadAllText(payload) == "installed copy",
+        "a damaged ZIP leaves the installed copy in place");
+}
+visibility.RecycleRecoveredCopy(visibility.RecoveredCopies(zipLocal.Key).Single(copy => copy.Path == localZip.Path),
+    path => Directory.Move(path, Path.Combine(root, "recycled-zip")));
+Check(!Directory.Exists(localZip.Path) && Directory.Exists(exactCutoff.Path), "recycling a ZIP keeps earlier folder backups");
+File.WriteAllBytes(payload, largePayload);
+File.WriteAllText(zipManifest, """{"name":"ZIP local test","version":"4.0"}""");
+visibility.SaveCurrentCopy(zipLocal, compress: true);
+File.WriteAllText(zipManifest, """{"name":"ZIP local test","version":"5.0"}""");
+File.WriteAllText(payload, "next installed copy");
+Directory.Delete(Path.Combine(zipLocalPath, "Empty folder"));
+var validZip = visibility.RecoveredCopies(zipLocal.Key).Single(copy => copy.Version == "4.0");
+visibility.RestoreRecoveredCopy(zipLocal, validZip);
+Check(Manifest.Read(zipLocalPath)?.Version == "4.0" && File.ReadAllBytes(payload).SequenceEqual(largePayload)
+    && Directory.Exists(Path.Combine(zipLocalPath, "Empty folder")) && visibility.RecoveredCopies(zipLocal.Key).Contains(validZip),
+    "restoring a local ZIP preserves file contents, empty directories and the archive itself");
+
+var zipSteamPath = Directory.CreateDirectory(Path.Combine(workshopRoot, "4322")).FullName;
+File.WriteAllText(Path.Combine(zipSteamPath, "Manifest.json"), """{"name":"ZIP Workshop test","version":"7.0"}""");
+File.WriteAllBytes(Path.Combine(zipSteamPath, "payload.bin"), largePayload);
+var zipSteam = new ModFolder("steam:4322", ModSource.Steam, zipSteamPath, null);
+try
+{
+    visibility.SaveCurrentCopy(zipSteam, workshopRoot, () => false, compress: true);
+    Check(false, "a ZIP from a changed Workshop source was published");
+}
+catch (IOException)
+{
+    Check(visibility.RecoveredWorkshopCopies(4322).Count == 0, "a changed Workshop source leaves no partial ZIP");
+}
+visibility.SaveCurrentCopy(zipSteam, workshopRoot, () => true, compress: true);
+var steamZip = visibility.RecoveredWorkshopCopies(4322).Single();
+var steamChecksum = Path.Combine(steamZip.Path, "Backup.sha256");
+File.Move(steamChecksum, heldChecksum);
+var missingSteamChecksum = visibility.RecoveredWorkshopCopies(4322).Single();
+try
+{
+    visibility.RestoreWorkshopCopy(missingSteamChecksum, [], () => { }, _ => { });
+    Check(false, "a Workshop ZIP with a missing checksum was restored");
+}
+catch (IOException error)
+{
+    Check(missingSteamChecksum.ChecksumMissing && error.Message.Contains("Backup.sha256"),
+        "a Workshop ZIP stays visible without its checksum and the restore is blocked");
+}
+File.Move(heldChecksum, steamChecksum);
+Directory.Move(zipSteamPath, Path.Combine(root, "ZipWorkshopNoLongerInstalled"));
+var zipSteamLocalKey = LauncherVisibility.WorkshopLocalKey(4322);
+visibility.RestoreWorkshopCopy(steamZip, [], () => { }, key => Check(key == zipSteamLocalKey, "the Workshop ZIP restores under the local Off key"));
+var localFromZip = Path.Combine(mods, zipSteamLocalKey);
+Check(Manifest.Read(localFromZip) is { Version: "7.0", SteamId: 4322 }
+    && File.ReadAllBytes(Path.Combine(localFromZip, "payload.bin")).SequenceEqual(largePayload)
+    && File.Exists(Path.Combine(steamZip.Path, "Backup.zip")),
+    "the Workshop ZIP restores with its ID even after Steam files are removed");
+
+var unsafeLabelPath = Directory.CreateDirectory(Path.Combine(mods, "SafeLabel")).FullName;
+File.WriteAllText(Path.Combine(unsafeLabelPath, "Manifest.json"),
+    JsonSerializer.Serialize(new { name = "Fleet: Hecht/Alpha?", version = "2.0|beta" + new string('0', 250) }));
+var unsafeLabelMod = new ModFolder("SafeLabel", ModSource.Local, unsafeLabelPath, null);
+visibility.SaveCurrentCopy(unsafeLabelMod);
+var safeLabel = Path.GetFileName(Path.GetDirectoryName(visibility.RecoveredCopies("SafeLabel").Single().Path))!;
+Check(safeLabel.StartsWith("Fleet- Hecht-Alpha- - 2.0-beta") && safeLabel.Length < 110,
+    "readable folders sanitize unsafe characters and limit long fields");
 
 var modList = Path.Combine(root, "Game", "modlist.txt"); File.WriteAllText(modList, "MyPatch\nsteam:1");
 var beforeList = File.ReadAllText(modList); var beforeRecord = File.ReadAllText(visibility.RecordFile); var beforeSteam = File.ReadAllText(vdfPath);

@@ -399,6 +399,25 @@
         </Setter>
     </Style>
 
+    <Style x:Key="PreviewAvailability" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource Danger}"/>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsInstalled}" Value="True">
+                <Setter Property="Foreground" Value="{StaticResource Warn}"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="PreviewActivation" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource Text}"/>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding CurrentState}" Value="On">
+                <Setter Property="Foreground" Value="{StaticResource Warn}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding CurrentState}" Value="Off">
+                <Setter Property="Foreground" Value="{StaticResource Danger}"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
     <Style x:Key="ProfilePreviewRow" TargetType="ListViewItem">
         <Setter Property="Foreground" Value="{StaticResource Text}"/>
         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
