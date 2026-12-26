@@ -72,6 +72,8 @@ public sealed class InstalledMod(ModFolder folder) : Observable
     }
 
     public bool IsError { get; set => Set(ref field, value); }
+    public bool HasErrorReport { get; set => Set(ref field, value); }
+    public bool HasPreviousErrorReport { get; set => Set(ref field, value); }
     public bool HasSettings { get; set => Set(ref field, value); }
     public string? RollbackNote { get; set => Set(ref field, value); }
     public bool CanFix { get; set => Set(ref field, value); }

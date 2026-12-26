@@ -215,7 +215,7 @@
             </ListBox.Resources>
             <ListBox.ItemTemplate>
                 <DataTemplate>
-                    <Grid x:Name="RowRoot" Height="72" Background="Transparent">
+                    <Grid x:Name="RowRoot" Background="Transparent">
                         <Grid.ContextMenu>
                             <ContextMenu>
                                 <MenuItem Header="{ui:Translate 'Open mod page'}" Click="OnOpenPage"
@@ -224,6 +224,12 @@
                                           Visibility="{Binding WorkshopId, Converter={StaticResource VisibleWhenSet}}"/>
                                 <MenuItem Header="{ui:Translate 'Mod settings'}" Click="OnModSettings"
                                           Visibility="{Binding HasSettings, Converter={StaticResource Visible}}"/>
+                                <MenuItem Header="{ui:Translate 'Save error report…'}" Click="OnSaveGameReport"
+                                          Visibility="{Binding HasErrorReport, Converter={StaticResource Visible}}"/>
+                                <MenuItem Header="{ui:Translate 'Save previous error report…'}" Click="OnSavePreviousGameReport"
+                                          Visibility="{Binding HasPreviousErrorReport, Converter={StaticResource Visible}}"/>
+                                <MenuItem Header="{ui:Translate 'Dismiss error notice'}" Click="OnDismissGameError"
+                                          Visibility="{Binding IsError, Converter={StaticResource Visible}}"/>
                                 <MenuItem Header="{ui:Translate 'Roll back to the previous version'}" Click="OnRollBack" ToolTip="{Binding RollbackNote}"
                                           Visibility="{Binding RollbackNote, Converter={StaticResource VisibleWhenSet}}"/>
                                 <Separator/>
@@ -239,6 +245,10 @@
                                 <MenuItem Header="{ui:Translate RemoveTip, IsPath=True}" Click="OnRemoveNow"/>
                             </ContextMenu>
                         </Grid.ContextMenu>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="72"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="36"/>
                             <ColumnDefinition Width="46"/>
@@ -414,6 +424,10 @@
                                 <TextBlock x:Name="Ask" Text="{ui:Translate &quot;Uninstall?&quot;}" Visibility="Collapsed"/>
                             </Grid>
                         </Button>
+                        <Button Grid.Row="1" Grid.Column="4" Grid.ColumnSpan="5" Style="{StaticResource DangerButton}"
+                                Height="30" Margin="0,0,14,8" Padding="8,0" HorizontalAlignment="Left"
+                                Visibility="{Binding IsError, Converter={StaticResource Visible}}"
+                                Content="{ui:Translate 'Error linked to this mod'}" ToolTip="{Binding Issue}" Click="OnViewGameError"/>
                     </Grid>
                     <DataTemplate.Triggers>
                         <Trigger SourceName="Grip" Property="IsMouseOver" Value="True">
@@ -449,8 +463,9 @@
                             <Setter TargetName="Note" Property="ToolTip" Value="{Binding Issue}"/>
                         </DataTrigger>
                         <DataTrigger Binding="{Binding IsError}" Value="True">
-                            <Setter TargetName="NoteIcon" Property="Stroke" Value="{StaticResource Danger}"/>
-                            <Setter TargetName="NoteText" Property="Foreground" Value="{StaticResource Danger}"/>
+                            <Setter TargetName="NoteIcon" Property="Visibility" Value="Collapsed"/>
+                            <Setter TargetName="NoteText" Property="Text" Value="{Binding Details}"/>
+                            <Setter TargetName="NoteText" Property="Foreground" Value="{StaticResource Muted}"/>
                         </DataTrigger>
                         <DataTrigger Binding="{Binding Confirming}" Value="True">
                             <Setter TargetName="Bin" Property="Visibility" Value="Collapsed"/>

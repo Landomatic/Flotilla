@@ -40,6 +40,7 @@ public sealed partial class Library : Observable
 
     public Library()
     {
+        LoadGameReports();
         installer = new Installer(steam, Paths.Mods, Status)
         {
             Subscribes = tile => Settings.InstallAsSubscriptions && Installed.All(m => m.WorkshopId != tile.Id),
@@ -182,7 +183,8 @@ public sealed partial class Library : Observable
 
     public async Task CheckGameLogAsync()
     {
-        var written = File.Exists(Paths.GameLog) ? File.GetLastWriteTimeUtc(Paths.GameLog) : default;
+        var logPath = Paths.GameLog;
+        var written = File.Exists(logPath) ? File.GetLastWriteTimeUtc(logPath) : default;
         if (checkingLog) return;
 
         checkingLog = true;
@@ -192,13 +194,13 @@ public sealed partial class Library : Observable
         {
             await ReadGameVersionAsync();
             if (written == default || written == lastLogTime
-                || !Settings.CheckGameLog && bisect is null || GameIsRunning()) return;
+                || !Settings.CheckGameLog && !Settings.KeepGameReports && bisect is null || GameIsRunning()) return;
 
             var mods = Installed.Where(m => m.Source != ModSource.Missing).Select(m => (m.Key, m.Name, m.Folder.Path)).ToList();
             (log, prints) = await Task.Run(() =>
             {
                 var fingerprints = ModFingerprints.From(mods);
-                return (GameLog.Parse(ReadShared(Paths.GameLog), fingerprints), fingerprints);
+                return (GameLog.Parse(ReadShared(logPath), fingerprints), fingerprints);
             });
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -214,8 +216,10 @@ public sealed partial class Library : Observable
         lastLog = log;
         lastPrints = prints;
         lastLogTime = written;
+        if (fresh) Settings.DismissedLogMods = [];
         Settings.LogChecked = written;
         Settings.Save();
+        CaptureGameReports(log, written);
         UpdateIssues();
         NoteBisectClue(log);
 
@@ -353,7 +357,8 @@ public sealed partial class Library : Observable
                 fixable = true;
             }
 
-            if (log is not null && mod.Folder.Path is { } path && log.Errors(mod.Key).ToList() is { Count: > 0 } errors
+            if (log is not null && Settings.DismissedLogMods?.Contains(mod.Key, StringComparer.OrdinalIgnoreCase) != true &&
+                mod.Folder.Path is { } path && log.Errors(mod.Key).ToList() is { Count: > 0 } errors
                 && Directory.GetLastWriteTimeUtc(path) < lastLogTime)
             {
                 error = true;
@@ -384,6 +389,9 @@ public sealed partial class Library : Observable
             if (game is not null && mod.Folder.Manifest is { GameVersions.Count: > 0 } manifest && !GameLog.Supports(manifest.GameVersions, game))
                 issues.Add(string.Format(AppLanguage.Text("Made for {0}, but you have UBOAT {1}. It may not work."), string.Join(", ", manifest.GameVersions), game));
 
+            var reports = GameReportsFor(mod);
+            mod.HasErrorReport = reports.Count > 0;
+            mod.HasPreviousErrorReport = reports.Count > 1;
             mod.IsError = error;
             mod.CanFix = fixable;
             mod.Issue = issues.Count > 0 ? string.Join("\n", issues) : null;
@@ -1044,18 +1052,24 @@ public sealed partial class Library : Observable
 
     public IReadOnlyList<string> SettingsFilesOf(InstalledMod mod) => settingsFiles.GetValueOrDefault(mod.Key) ?? [];
 
+    bool findingSettings;
+
     async Task FindSettingsAsync()
     {
-        var mods = Installed.Where(m => m.Source != ModSource.Missing).Select(m => (m.Key, m.Folder.Path)).ToList();
+        if (findingSettings) return;
+        findingSettings = true;
+        var mods = Installed.Where(m => m.Source != ModSource.Missing).Select(m => m.Folder).ToList();
         try
         {
-            settingsFiles = await Task.Run(() => SettingsFile.Find(Paths.Game, mods));
+            settingsFiles = await Task.Run(() => SettingsFile.Find(Paths.Game, Paths.Mods, mods));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             return;
         }
+        finally { findingSettings = false; }
         foreach (var mod in Installed) mod.HasSettings = settingsFiles.ContainsKey(mod.Key);
+        Raise(nameof(SettingsFilesOf));
     }
 
     public async Task<List<ChangeNote>> ChangeNotesAsync(ulong id)
@@ -1906,6 +1920,7 @@ public sealed partial class Library : Observable
             && (found.GetValueOrDefault(pair.First.Key)?.Source ?? ModSource.Missing) == pair.Second.Source);
 
         if (!unchanged) Reload(found, hidden, conflicts);
+        _ = FindSettingsAsync();
         _ = CheckGameLogAsync();
     }
 
@@ -2077,6 +2092,8 @@ public sealed partial class Library : Observable
     public void SettingsChanged()
     {
         Settings.Save();
+        ApplyGameReportSetting();
+        _ = CheckGameLogAsync();
         UpdateIssues();
     }
 

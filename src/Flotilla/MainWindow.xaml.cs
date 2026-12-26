@@ -232,6 +232,10 @@ public partial class MainWindow : Window
         };
         InstalledPage.UseCodeRequested += () => _ = UseCodeAsync(null);
         InstalledPage.SettingsRequested += OpenEditor;
+        Details.SettingsRequested += () =>
+        {
+            if (open is { } tile) OpenEditor(tile.Title, SettingsForWorkshop(tile.Id));
+        };
         InstalledPage.UpdateRequested += mod => _ = UpdateWithNotesAsync(mod);
         Details.VoteRequested += (tile, works) => _ = library.VoteAsync(tile, works);
         Links.Received += OnLink;
@@ -347,7 +351,7 @@ public partial class MainWindow : Window
     void OnLibraryChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(Library.Tiles)) UpdateSearchHint();
-        if (e.PropertyName == nameof(Library.CollectionSubscriptions)) RefreshModRemovalActions();
+        if (e.PropertyName is nameof(Library.CollectionSubscriptions) or nameof(Library.SettingsFilesOf)) RefreshModRemovalActions();
     }
 
     void UpdateSearchHint() =>
@@ -408,8 +412,9 @@ public partial class MainWindow : Window
 
     void RefreshModRemovalActions()
     {
-        if (open is { } tile)
-            Details.ShowRemovalActions(library.CanUnsubscribeWorkshop(tile.Id), library.ManagedDownloadForDetails(tile.Id) is not null);
+        if (open is not { } tile) return;
+        Details.ShowRemovalActions(library.CanUnsubscribeWorkshop(tile.Id), library.ManagedDownloadForDetails(tile.Id) is not null);
+        Details.ShowModSettings(SettingsForWorkshop(tile.Id).Any());
     }
 
     void ShowInInstalled(ulong id)
@@ -834,17 +839,21 @@ public partial class MainWindow : Window
     List<SettingsFile> editing = [];
     SettingsFile? editingFile;
 
-    void OpenEditor(InstalledMod mod)
+    IEnumerable<string> SettingsForWorkshop(ulong id) => library.Installed.Where(mod => mod.WorkshopId == id)
+        .SelectMany(library.SettingsFilesOf).Distinct(StringComparer.OrdinalIgnoreCase);
+
+    void OpenEditor(InstalledMod mod) => OpenEditor(mod.Name, library.SettingsFilesOf(mod));
+
+    void OpenEditor(string name, IEnumerable<string> paths)
     {
-        editing = [.. library.SettingsFilesOf(mod).Select(SettingsFile.Read).OfType<SettingsFile>()];
+        editing = [.. paths.Select(SettingsFile.Read).OfType<SettingsFile>()];
         if (editing.Count == 0)
         {
-            if (library.SettingsFilesOf(mod).FirstOrDefault() is { } path) Shell.Open(path);
-            else library.Status.Say($"{mod.Name} has no settings file Flotilla can read.");
+            library.Status.Say($"{name} has no settings file Flotilla can read.");
             return;
         }
 
-        EditorTitle.Text = Themes.Heading($"{mod.Name} settings");
+        EditorTitle.Text = Themes.Heading($"{name} settings");
         EditorFiles.ItemsSource = editing.Count > 1 ? editing : null;
         EditorFiles.Visibility = editing.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
         ShowEditorFile(editing[0]);

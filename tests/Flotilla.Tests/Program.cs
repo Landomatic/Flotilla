@@ -247,6 +247,10 @@ Check(GameLog.Supports([], "2026.1 Patch 21"), "a mod that names no version isn'
     var prints = new ModFingerprints(new() { ["ShadowZone"] = "zone", ["BetterSonar"] = "sonar", ["SonarKit"] = "kit" }, []);
     var counted = GameLog.Parse(repeated, prints);
     Check(counted.Errors("zone").Single().Count == 3, "a repeated error is counted, not listed again");
+    var noisy = GameLog.Parse(Enumerable.Repeat(new[] { "NullReferenceException: " + new string('x', 5000), repeated[1] }, 20_000).SelectMany(lines => lines), prints)
+        .Errors("zone").Single();
+    Check(noisy.Count == 20_000 && noisy.Lines.All(line => line.Length <= 513),
+        "a noisy mod retains one bounded sample while counting every repeat");
     var load = counted.Errors("sonar").First(p => p.Missing is not null);
     Check(load.Missing == "SonarKit" && prints.ForAssembly("SonarKit") == "kit", "a missing assembly is named, and the mod that provides it can be found");
     Check(counted.Errors("OldCrew").Single().Outdated && counted.Errors("sonar").Single(p => p.Missing is null).Outdated, "errors from parts of the game that changed mark a mod as likely out of date");
@@ -273,6 +277,30 @@ jsonSettings.Fields[1].Value = "200";
 jsonSettings.Fields[2].IsOn = true;
 var jsonSaved = System.Text.Json.Nodes.JsonNode.Parse(jsonSettings.Render("""{ "density": "medium", "renderDistance": 120.0, "verboseLogging": false }"""))!;
 Check(jsonSaved["renderDistance"]!.GetValue<double>() == 200 && jsonSaved["verboseLogging"]!.GetValue<bool>() && jsonSaved["density"]!.GetValue<string>() == "medium", "saving JSON keeps numbers as numbers and switches as true or false");
+
+var settingsGame = Path.Combine(temp, "settings-discovery");
+var settingsMods = Path.Combine(settingsGame, "Mods");
+var settingsWorkshop = Path.Combine(settingsGame, "fixture-workshop", "1234567890");
+var ownConfig = WriteConfig(Path.Combine(settingsWorkshop, "nested", "config.json"), """{"enabled":true}""");
+var dataConfig = WriteConfig(Path.Combine(settingsGame, "ModData", "Fixture Mod", "nested", "preferences.json"), """{"mode":"on"}""");
+var localData = WriteConfig(Path.Combine(settingsMods, "mod-data", "FixtureMod", "config.ini"), "speed=5");
+var flatConfig = WriteConfig(Path.Combine(settingsGame, "FixtureModConfig.txt"), "speed=5");
+var spanishConfig = WriteConfig(Path.Combine(settingsWorkshop, "nested", "Configuración", "perfil.json"), """{"activo":true}""");
+var japaneseConfig = WriteConfig(Path.Combine(settingsWorkshop, "nested", "設定.json"), """{"enabled":true}""");
+var frenchConfig = WriteConfig(Path.Combine(settingsGame, "Paramètres Fixture Mod.json"), """{"enabled":true}""");
+WriteConfig(Path.Combine(settingsMods, "Unrelated", "config.ini"), "enabled=true");
+WriteConfig(Path.Combine(settingsWorkshop, "Manifest.json"), """{"name":"Fixture Mod"}""");
+var discovered = SettingsFile.Find(settingsGame, settingsMods,
+    [new ModFolder("steam:1234567890", ModSource.Steam, settingsWorkshop, new Manifest("Fixture Mod", "1", [], 1234567890))]);
+Check(discovered["steam:1234567890"].ToHashSet().SetEquals([ownConfig, dataConfig, localData, flatConfig, spanishConfig, japaneseConfig, frenchConfig]),
+    "settings discovery matches nested and localized files without claiming unrelated settings or a manifest");
+
+string WriteConfig(string path, string content)
+{
+    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+    File.WriteAllText(path, content);
+    return path;
+}
 
 Console.WriteLine("History, bisect and share codes");
 PackEntry Entry(string key, ulong manifest = 0) => new(key, manifest, key.ToUpperInvariant());

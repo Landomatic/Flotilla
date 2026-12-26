@@ -126,6 +126,14 @@ public sealed partial class LauncherVisibility
         return Directory.CreateDirectory(RecoveryFolder).FullName;
     }
 
+    public long RecoveredStoredSize(RecoveredModCopy copy)
+    {
+        if (!copy.IsZip) return RecoveredCopySize(copy);
+        var folder = ValidateRecoveryEntry(copy);
+        ValidateUnlinkedTree(folder);
+        return new FileInfo(Path.Combine(folder, RecoveryArchive)).Length;
+    }
+
     public long RecoveredCopySize(RecoveredModCopy copy)
     {
         var path = ValidateRecoveryEntry(copy);

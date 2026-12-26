@@ -12,6 +12,8 @@ public sealed record GameLog(string? GameVersion, IReadOnlyDictionary<string, Li
 {
     const int PerMod = 10;
     const int Frames = 15;
+    const int TrackedMods = 512;
+    const int SampleLineLimit = 512;
 
     static readonly Regex Version = new(@"^Game version:\s*(.+)$", RegexOptions.Compiled);
     static readonly Regex Compile = new(@"\.cs\(\d+,\d+\): error (CS\d+): (.+)$", RegexOptions.Compiled);
@@ -39,10 +41,16 @@ public sealed record GameLog(string? GameVersion, IReadOnlyDictionary<string, Li
 
         void Add(string? key, LogProblem problem)
         {
-            var list = key is null ? unattributed : byMod.TryGetValue(key, out var found) ? found : byMod[key] = [];
+            var list = key is null ? unattributed : byMod.TryGetValue(key, out var found) ? found
+                : byMod.Count < TrackedMods ? byMod[key] = [] : unattributed;
             var same = list.FindIndex(p => p.Summary == problem.Summary);
             if (same >= 0) list[same] = list[same] with { Count = list[same].Count + 1 };
-            else if (list.Count < (key is null ? 50 : PerMod)) list.Add(Classify(problem));
+            else if (list.Count < (ReferenceEquals(list, unattributed) ? 50 : PerMod))
+            {
+                var classified = Classify(problem);
+                list.Add(classified with { Lines = classified.Lines.Select(line =>
+                    line.Length <= SampleLineLimit ? line : line[..SampleLineLimit] + "…").ToList() });
+            }
         }
 
         void Close()
@@ -55,7 +63,7 @@ public sealed record GameLog(string? GameVersion, IReadOnlyDictionary<string, Li
 
         foreach (var raw in lines)
         {
-            var line = raw.TrimEnd();
+            var line = (raw.Length > 2048 ? raw[..2048] : raw).TrimEnd();
 
             if (block is not null)
             {

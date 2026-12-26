@@ -116,6 +116,35 @@ public partial class InstalledView : UserControl
         menu.IsOpen = true;
     }
 
+    void OnDismissGameError(object sender, RoutedEventArgs e)
+    {
+        if (ModOf(sender) is { } mod) Library.DismissGameError(mod);
+    }
+
+    void OnViewGameError(object sender, RoutedEventArgs e)
+    {
+        if (ModOf(sender) is { Issue: { } issue } mod)
+            MessageBox.Show(Window.GetWindow(this), issue, mod.Name, MessageBoxButton.OK, MessageBoxImage.Warning);
+    }
+
+    async void OnSaveGameReport(object sender, RoutedEventArgs e) => await SaveGameReportAsync(sender, 0);
+    async void OnSavePreviousGameReport(object sender, RoutedEventArgs e) => await SaveGameReportAsync(sender, 1);
+
+    async Task SaveGameReportAsync(object sender, int index)
+    {
+        if (ModOf(sender) is not { } mod || Library.GameReportsFor(mod).ElementAtOrDefault(index) is not { } report) return;
+        var dialog = new SaveFileDialog
+        {
+            Title = AppLanguage.Text("Save error report…"),
+            DefaultExt = ".txt",
+            FileName = $"Flotilla error report {report.Played.ToLocalTime():yyyy-MM-dd HHmmss}.txt"
+        };
+        if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
+        try { await System.IO.File.WriteAllTextAsync(dialog.FileName, report.Text); }
+        catch (Exception error) when (error is System.IO.IOException or UnauthorizedAccessException)
+        { Library.Status.Warn(error.Message); }
+    }
+
     void OnModSettings(object sender, RoutedEventArgs e)
     {
         if (ModOf(sender) is { } mod) SettingsRequested?.Invoke(mod);

@@ -9,7 +9,13 @@ namespace Flotilla.Views;
 
 public partial class RecoveredCopiesWindow : Window
 {
-    sealed record CopyRow(RecoveredModCopy Copy, string Version, string Date, string Format);
+    sealed class CopyRow(RecoveredModCopy copy, string version, string date, string format) : Observable
+    {
+        public RecoveredModCopy Copy { get; } = copy;
+        public string Version { get; } = version;
+        public string Date { get; } = date;
+        public string Format { get => field ?? format; set => Set(ref field, value); }
+    }
 
     public RecoveredModCopy? SelectedCopy => (Copies.SelectedItem as CopyRow)?.Copy;
     readonly bool workshop;
@@ -47,11 +53,31 @@ public partial class RecoveredCopiesWindow : Window
             : workshop ? "Choose a Workshop version to restore as a local mod."
             : "Choose a version by its recovery date. Flotilla will save the current copy before restoring it.");
         var culture = CultureInfo.GetCultureInfo(AppLanguage.Current.Code);
-        Copies.ItemsSource = copies.Select(copy => new CopyRow(copy,
+        var rows = copies.Select(copy => new CopyRow(copy,
             showNames || copy.WorkshopId is not null ? RecoveredCopyLabel(copy) : Library.DisplayCopyVersion(copy.Version),
             copy.RecoveredUtc.ToLocalTime().ToString("G", culture), RecoveredCopyFormat(copy))).ToList();
+        Copies.ItemsSource = rows;
+        if (library is not null) _ = ShowStoredSizesAsync(rows, culture);
         Copies.Visibility = RestoreButton.Visibility = copies.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         DeleteButton.IsEnabled = copies.Count > 0;
+    }
+
+    async Task ShowStoredSizesAsync(IReadOnlyList<CopyRow> rows, CultureInfo culture)
+    {
+        foreach (var row in rows)
+        {
+            if (!ReferenceEquals(Copies.ItemsSource, rows)) return;
+            try
+            {
+                var bytes = await library!.RecoveredStoredSizeAsync(row.Copy);
+                var size = bytes >= 1024L * 1024
+                    ? (bytes / (1024d * 1024)).ToString("0.##", culture) + " MiB"
+                    : (bytes / 1024d).ToString("0.##", culture) + " KiB";
+                row.Format = $"{RecoveredCopyFormat(row.Copy)} · {size}";
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
+            { row.Format = $"{RecoveredCopyFormat(row.Copy)} · {AppLanguage.Text("Size unavailable")}"; }
+        }
     }
 
     internal static string RecoveredCopyLabel(RecoveredModCopy copy)

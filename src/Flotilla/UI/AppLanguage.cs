@@ -52,6 +52,9 @@ public sealed class AppLanguage : INotifyPropertyChanged
         Current.entries.TryGetValue(english, out var columns) &&
         columns.Any(text => text.Equals(label, StringComparison.OrdinalIgnoreCase));
 
+    internal static IEnumerable<string> Labels(string english) =>
+        Current.entries.TryGetValue(english, out var values) ? values : [english];
+
     public static string Text(string english)
     {
         return Current.entries.TryGetValue(english, out var columns) && columns[Current.selected].Length > 0

@@ -590,7 +590,7 @@
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <RadioButton Style="{StaticResource Pill}" GroupName="EditorFile" Content="{Binding Name}" Click="OnEditorFile"/>
+                                        <RadioButton Style="{StaticResource Pill}" GroupName="EditorFile" Content="{Binding Name}" ToolTip="{Binding Path}" Click="OnEditorFile"/>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>

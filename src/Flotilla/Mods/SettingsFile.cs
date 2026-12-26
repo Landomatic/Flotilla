@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Flotilla.UI;
 
 namespace Flotilla.Mods;
 
@@ -173,60 +174,129 @@ public sealed class SettingsFile
         File.Move(temporary, Path, overwrite: true);
     }
 
-    public static Dictionary<string, List<string>> Find(string game, IEnumerable<(string Key, string? Folder)> mods)
+    static readonly string[] ConfigExtensions = [".txt", ".json", ".ini", ".cfg"];
+    static readonly string[] SettingsTerms = AppLanguage.Labels("Settings").Concat([
+        "setting", "config", "configuration", "preferences", "options",
+        "configurazione", "konfiguration", "configuración", "configuração",
+        "konfiguracja", "конфигурация", "настройки", "конфігурація",
+        "구성", "配置", "yapılandırma", "konfigurace", "環境設定"
+    ]).Select(NormalizeName).Where(term => term.Length > 0).Distinct()
+        .OrderByDescending(term => term.Length).ToArray();
+    static readonly EnumerationOptions Nested = new()
     {
-        var candidates = Candidates(game).ToList();
+        RecurseSubdirectories = true, MaxRecursionDepth = 6, IgnoreInaccessible = true,
+        AttributesToSkip = FileAttributes.ReparsePoint
+    };
+
+    public static Dictionary<string, List<string>> Find(string game, string modsRoot, IEnumerable<ModFolder> mods)
+    {
+        var installed = mods.Where(mod => mod.Path is not null && Directory.Exists(mod.Path)).ToList();
         var owners = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
-        if (candidates.Count == 0) return owners;
+        var aliases = installed.ToDictionary(mod => mod.Key, mod => new[] {
+            mod.Key, mod.Manifest?.Name, mod.Manifest?.AssemblyName, System.IO.Path.GetFileName(mod.Path), mod.WorkshopId?.ToString()
+        }.OfType<string>().Select(NormalizeName).Where(name => name.Length > 0).ToHashSet(StringComparer.Ordinal),
+            StringComparer.OrdinalIgnoreCase);
 
-        foreach (var (key, folder) in mods)
+        foreach (var mod in installed)
+            foreach (var file in Files(mod.Path!, Nested).Where(file => IsCandidate(file) && LooksLikeSettings(file, mod.Path!)))
+                Add(mod.Key, file);
+
+        var rootFiles = Files(game, new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint });
+        var shared = rootFiles.Concat(SharedFiles(game, "ModData")).Concat(SharedFiles(game, "mod-data"))
+            .Concat(SharedFiles(modsRoot, excludeMods: true));
+        var sources = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in shared.Where(IsCandidate).Distinct(StringComparer.OrdinalIgnoreCase))
         {
-            if (folder is null || !Directory.Exists(folder)) continue;
+            var filename = System.IO.Path.GetFileName(file);
+            var parent = System.IO.Path.GetDirectoryName(file)!;
+            var identities = FileIdentities(System.IO.Path.GetFileNameWithoutExtension(file)).ToList();
+            for (var dir = new DirectoryInfo(parent); dir is not null &&
+                !dir.FullName.Equals(game, StringComparison.OrdinalIgnoreCase) &&
+                !dir.FullName.Equals(modsRoot, StringComparison.OrdinalIgnoreCase); dir = dir.Parent)
+                identities.Add(NormalizeName(dir.Name));
 
-            var source = new StringBuilder();
-            try
+            var matches = installed.Where(mod => identities.Any(aliases[mod.Key].Contains)).ToList();
+            if (matches.Count == 0)
             {
-                foreach (var file in Directory.EnumerateFiles(folder, "*.cs", SearchOption.AllDirectories).Take(400)) source.Append(File.ReadAllText(file));
-                foreach (var dll in Directory.EnumerateFiles(folder, "*.dll", SearchOption.AllDirectories).Take(50)) source.Append(' ').Append(System.IO.Path.GetFileNameWithoutExtension(dll)).Append(' ');
+                if (!parent.Equals(game, StringComparison.OrdinalIgnoreCase) && !LooksLikeSettings(file, game)) continue;
+                matches = installed.Where(mod =>
+                {
+                    if (!sources.TryGetValue(mod.Key, out var source))
+                        sources[mod.Key] = source = ReadSourceHints(mod.Path!);
+                    return source.Contains(filename, StringComparison.OrdinalIgnoreCase);
+                }).ToList();
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-
-            var text = source.ToString();
-            foreach (var candidate in candidates)
-            {
-                var name = System.IO.Path.GetFileName(candidate);
-                var directory = System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(candidate)) ?? "";
-                var inModData = System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(System.IO.Path.GetDirectoryName(candidate))) == "ModData";
-                if (!text.Contains(name, StringComparison.OrdinalIgnoreCase) && !(inModData && text.Contains(directory, StringComparison.OrdinalIgnoreCase))) continue;
-
-                if (!owners.TryGetValue(key, out var files)) owners[key] = files = [];
-                files.Add(candidate);
-            }
+            if (matches.Count == 1) Add(matches[0].Key, file);
+            else if (matches.Count > 1 && matches[0].WorkshopId is { } id && matches.All(mod => mod.WorkshopId == id))
+                foreach (var mod in matches) Add(mod.Key, file);
         }
 
-        var claimed = owners.SelectMany(o => o.Value).GroupBy(f => f, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        foreach (var files in owners.Values) files.RemoveAll(claimed.Contains);
-        foreach (var empty in owners.Where(o => o.Value.Count == 0).Select(o => o.Key).ToList()) owners.Remove(empty);
         return owners;
+
+        void Add(string key, string file)
+        {
+            var info = new FileInfo(file);
+            try { if (!info.Exists || info.Length > 1024 * 1024 || Read(file) is null) return; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return; }
+            if (!owners.TryGetValue(key, out var files)) owners[key] = files = [];
+            if (!files.Contains(file, StringComparer.OrdinalIgnoreCase)) files.Add(file);
+        }
     }
 
-    static IEnumerable<string> Candidates(string game)
+    static IEnumerable<string> SharedFiles(string root, string? folder = null, bool excludeMods = false)
     {
-        string[] kinds = [".txt", ".json", ".ini", ".cfg"];
-        bool Wanted(string path) => kinds.Contains(System.IO.Path.GetExtension(path), StringComparer.OrdinalIgnoreCase)
-            && !System.IO.Path.GetFileName(path).StartsWith("output_log", StringComparison.OrdinalIgnoreCase)
-            && !System.IO.Path.GetFileName(path).StartsWith("modlist", StringComparison.OrdinalIgnoreCase);
+        var path = folder is null ? root : System.IO.Path.Combine(root, folder);
+        if (!Directory.Exists(path)) return [];
+        if (!excludeMods) return Files(path, Nested);
 
-        if (Directory.Exists(game))
-            foreach (var file in Directory.EnumerateFiles(game).Where(Wanted)) yield return file;
-
-        var data = System.IO.Path.Combine(game, "ModData");
-        if (!Directory.Exists(data)) yield break;
-        foreach (var folder in Directory.EnumerateDirectories(data))
-            foreach (var file in Directory.EnumerateFiles(folder).Where(f => Wanted(f) && IsSettingsName(System.IO.Path.GetFileName(f))))
-                yield return file;
+        var options = new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
+        return Files(path, options).Concat(Directory.EnumerateDirectories(path, "*", options)
+            .Where(dir => !File.Exists(System.IO.Path.Combine(dir, "Manifest.json")))
+            .SelectMany(dir => Files(dir, Nested)));
     }
 
-    static bool IsSettingsName(string name) =>
-        name.Contains("setting", StringComparison.OrdinalIgnoreCase) || name.Contains("config", StringComparison.OrdinalIgnoreCase);
+    static IEnumerable<string> Files(string path, EnumerationOptions options) =>
+        Directory.Exists(path) ? Directory.EnumerateFiles(path, "*", options) : [];
+
+    static string ReadSourceHints(string folder)
+    {
+        var result = new StringBuilder();
+        foreach (var file in Files(folder, Nested).Where(file => file.EndsWith(".cs", StringComparison.OrdinalIgnoreCase)).Take(400))
+        {
+            try { if (new FileInfo(file).Length <= 1024 * 1024) result.Append(File.ReadAllText(file)); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        }
+        foreach (var dll in Files(folder, Nested).Where(file => file.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)).Take(50))
+            result.Append(' ').Append(System.IO.Path.GetFileNameWithoutExtension(dll)).Append(' ');
+        return result.ToString();
+    }
+
+    static IEnumerable<string> FileIdentities(string name)
+    {
+        var normalized = NormalizeName(name);
+        yield return normalized;
+        foreach (var term in SettingsTerms)
+        {
+            if (normalized.Length <= term.Length) continue;
+            if (normalized.StartsWith(term, StringComparison.Ordinal)) yield return normalized[term.Length..];
+            if (normalized.EndsWith(term, StringComparison.Ordinal)) yield return normalized[..^term.Length];
+        }
+    }
+
+    static string NormalizeName(string name) =>
+        string.Concat(name.Normalize(NormalizationForm.FormD).Where(char.IsLetterOrDigit)).ToUpperInvariant();
+
+    static bool IsCandidate(string file)
+    {
+        var name = System.IO.Path.GetFileName(file);
+        return ConfigExtensions.Contains(System.IO.Path.GetExtension(file), StringComparer.OrdinalIgnoreCase) &&
+            !name.StartsWith("output_log", StringComparison.OrdinalIgnoreCase) &&
+            !name.StartsWith("modlist", StringComparison.OrdinalIgnoreCase) &&
+            !name.Equals("Manifest.json", StringComparison.OrdinalIgnoreCase);
+    }
+
+    static bool LooksLikeSettings(string path, string root) =>
+        System.IO.Path.GetExtension(path).ToLowerInvariant() is ".ini" or ".cfg" ||
+        System.IO.Path.GetRelativePath(root, path).Split(System.IO.Path.DirectorySeparatorChar)
+            .Select(NormalizeName).Any(part => SettingsTerms.Any(term => part.Contains(term, StringComparison.Ordinal)));
 }

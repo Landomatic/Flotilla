@@ -156,6 +156,16 @@
                                        Text="{ui:Translate &quot;When UBOAT closes, Flotilla reads its log for mods that failed to compile, crashed, failed to load or logged their own errors, tells you which one, and offers to save an error log you can send to the mod's author. Off unless you turn it on. Keep Flotilla open while you play so it can check straight away.&quot;}"/>
                         </StackPanel>
                     </DockPanel>
+                    <Border Style="{StaticResource Rule}"/>
+                    <DockPanel Style="{StaticResource Option}">
+                        <ToggleButton DockPanel.Dock="Right" Style="{StaticResource Switch}" VerticalAlignment="Top" Margin="0,2,0,0"
+                                      IsChecked="{Binding Settings.KeepGameReports}" Click="OnChanged"
+                                      AutomationProperties.Name="{ui:Translate 'Keep error reports from the last two game sessions'}"/>
+                        <StackPanel>
+                            <TextBlock Text="{ui:Translate 'Keep error reports from the last two game sessions'}" Style="{StaticResource Label}"/>
+                            <TextBlock Style="{StaticResource Hint}" Text="{ui:Translate 'Save copies you want to keep from the Installed right-click menu.'}"/>
+                        </StackPanel>
+                    </DockPanel>
                 </StackPanel>
             </Border>
 

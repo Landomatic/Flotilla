@@ -30,6 +30,8 @@ public sealed class Settings
     public bool CheckForUpdates { get; set; } = false;
     public bool InstallRequirements { get; set; } = true;
     public bool WarnGameVersion { get; set; } = true;
+    public bool KeepGameReports { get; set; }
+    public List<string> DismissedLogMods { get; set; } = [];
     public bool CheckGameLog { get; set; }
     public bool SendErrorReports { get; set; } = false;
     public bool CountMe { get; set; } = false;

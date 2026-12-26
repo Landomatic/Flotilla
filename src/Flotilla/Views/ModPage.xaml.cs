@@ -31,6 +31,13 @@ public partial class ModPage : UserControl
 
     public sealed record NewsRow(string Date, string Text);
 
+    public event Action? SettingsRequested;
+
+    public void ShowModSettings(bool available) =>
+        ModSettingsButton.Visibility = available ? Visibility.Visible : Visibility.Collapsed;
+
+    void OnModSettings(object sender, RoutedEventArgs e) => SettingsRequested?.Invoke();
+
     public void ShowRemovalActions(bool workshop, bool localDownload)
     {
         UnsubscribeButton.Visibility = workshop ? Visibility.Visible : Visibility.Collapsed;

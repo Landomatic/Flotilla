@@ -30,6 +30,9 @@ public sealed partial class Library
     public Task<long> RecoveredCopySizeAsync(IReadOnlyList<RecoveredModCopy> copies) =>
         Task.Run(() => copies.Sum(visibility.RecoveredCopySize));
 
+    public Task<long> RecoveredStoredSizeAsync(RecoveredModCopy copy) =>
+        Task.Run(() => visibility.RecoveredStoredSize(copy));
+
     public Task<RecoveryRestoreSpace> EstimateRecoveryRestoreAsync(RecoveredModCopy copy) =>
         Task.Run(() => visibility.EstimateRecoveryRestore(copy));
 

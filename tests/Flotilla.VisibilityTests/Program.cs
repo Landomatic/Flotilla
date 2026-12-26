@@ -270,6 +270,9 @@ Check(localZip.IsZip && !localZip.ChecksumMissing && !exactCutoff.IsZip
     "restore estimates use unpacked ZIP size or folder size and check free space on the staging volume");
 Check(!new RecoveryRestoreSpace(11_000_000, 10_000_000).Fits && new RecoveryRestoreSpace(10_000_000, 10_000_000).Fits,
     "an estimate requires at least as many free bytes as the restore needs");
+Check(visibility.RecoveredStoredSize(localZip) == new FileInfo(zipFile).Length &&
+    visibility.RecoveredStoredSize(exactCutoff) == visibility.RecoveredCopySize(exactCutoff),
+    "stored size uses compressed bytes for ZIPs and sums files for folders");
 Check(File.Exists(zipFile) && visibility.RecoveredCopySize(localZip) < 100_000
     && visibility.AllRecoveredCopies().Contains(localZip)
     && File.Exists(Path.Combine(visibility.RecoveredCopies(zipLocal.Key).Single(copy => copy.Version == "2.0").Path, "Manifest.json")),

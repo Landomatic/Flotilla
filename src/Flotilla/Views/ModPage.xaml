@@ -118,6 +118,8 @@
                                 </StackPanel>
                             </Button>
                             <ToggleButton Style="{StaticResource StarToggle}" Width="40" Height="40" Margin="0,0,8,6" IsChecked="{Binding IsFavourite}"/>
+                            <Button x:Name="ModSettingsButton" Style="{StaticResource GhostButton}" Margin="0,0,8,6"
+                                    Visibility="Collapsed" Content="{ui:Translate 'Settings'}" Click="OnModSettings"/>
                             <Button x:Name="UnsubscribeButton" Style="{StaticResource DangerButton}" Margin="0,0,8,6"
                                     Visibility="Collapsed" Content="{ui:Translate 'Unsubscribe'}" Click="OnUnsubscribe"/>
                             <Button x:Name="UninstallButton" Style="{StaticResource DangerButton}" Margin="0,0,8,6"
