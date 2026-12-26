@@ -1,0 +1,41 @@
+<Window x:Class="Flotilla.Views.CollectionRemovalWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="clr-namespace:Flotilla.UI"
+        Title="{ui:Translate 'Review collection mods'}"
+        Background="{StaticResource Bg}" Foreground="{StaticResource Text}"
+        Width="650" Height="504" MinWidth="460" MinHeight="345"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <DockPanel Margin="22">
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,14">
+            <TextBlock x:Name="CollectionTitle" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap"/>
+            <TextBlock Margin="0,7,0,0" TextWrapping="Wrap" Foreground="{StaticResource Soft}"
+                       Text="{ui:Translate 'Choose the mods to unsubscribe from before removing the collection.'}"/>
+        </StackPanel>
+        <WrapPanel DockPanel.Dock="Bottom" HorizontalAlignment="Right" Margin="0,14,0,0">
+            <Button IsCancel="True" Style="{StaticResource GhostButton}" Margin="0,0,8,4" Content="{ui:Translate 'Cancel'}"/>
+            <Button x:Name="RemoveButton" Style="{StaticResource DangerButton}" Margin="0,0,0,4"
+                    Click="OnUnsubscribe" Content="{ui:Translate 'Unsubscribe selected mods and remove collection'}"/>
+        </WrapPanel>
+        <ListBox x:Name="Mods" Background="{StaticResource Card}" Foreground="{StaticResource Text}"
+                 BorderBrush="{StaticResource CardLine}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <Grid Margin="4,5">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="28"/>
+                            <ColumnDefinition/>
+                        </Grid.ColumnDefinitions>
+                        <CheckBox IsChecked="{Binding Selected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                  IsEnabled="{Binding Mod.CanUnsubscribe}" AutomationProperties.Name="{Binding Mod.Name}"
+                                  VerticalAlignment="Top" Click="OnSelectionChanged" Margin="0,2,0,0"/>
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="{Binding Mod.Name}" TextWrapping="Wrap"/>
+                            <TextBlock Text="{Binding Protection}" Foreground="{StaticResource Soft}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Grid>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+    </DockPanel>
+</Window>

@@ -1,6 +1,6 @@
 namespace Flotilla.Mods;
 
-public sealed record ImportAttempt(bool Success, string? Reason = null, string? Title = null);
+public sealed record ImportAttempt(bool Success, string? Reason = null, string? Title = null, bool AddedSubscription = false);
 public sealed record ImportResolution(string? Key, string? Reason, bool UsesSteamVersion = false);
 public sealed record UnresolvedImport(int Position, PackEntry Entry, string Reason)
 {

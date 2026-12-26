@@ -8,28 +8,77 @@ using System.Text.RegularExpressions;
 
 namespace Flotilla;
 
-public sealed record Update(string Version, string Notes, string Page, string Download, long Size, string? Sha256);
+public sealed record Update(string Version, string Notes, string Page, string Download, long Size, string? Sha256)
+{
+    internal const int PopupNotesLimit = 420;
+    internal IReadOnlyDictionary<string, string>? PopupSummaries { get; init; }
+
+    internal (string Text, bool EnglishFallback) PopupNotes(string language)
+    {
+        if (PopupSummaries is { } summaries)
+        {
+            if (summaries.TryGetValue(language, out var localized)) return (localized, false);
+            if (summaries.TryGetValue("en", out var english)) return (english, true);
+        }
+
+        if (Notes.Length <= PopupNotesLimit) return (Notes, false);
+        var end = PopupNotesLimit - 1;
+        if (char.IsHighSurrogate(Notes[end - 1])) end--;
+        return (Notes[..end].TrimEnd() + "…", false);
+    }
+}
 
 public sealed class Updater(HttpClient http)
 {
-    public static bool IndependentBuild => true;
-
     string? etag;
     string? latest;
 
-    const string LatestRelease = "https://api.github.com/repos/Harry149/Flotilla/releases/latest";
-    const string Releases = "https://api.github.com/repos/Harry149/Flotilla/releases?per_page=100";
+    const string LatestRelease = "https://api.github.com/repos/Landomatic/Flotilla/releases/latest";
+    const string Releases = "https://api.github.com/repos/Landomatic/Flotilla/releases?per_page=100";
     const string AssetName = "Flotilla.exe";
     public const string Updated = "--updated";
+    const string UpgradedFrom = "--upgraded-from=";
+    static readonly Version LegacyNoticeCutoff = new(1, 4, 0, 0);
 
-    static readonly Regex Number = new(@"(\d+)\.(\d+)(?:\.(\d+))?([a-z])?", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    internal static bool ShouldShowLegacyNotice(string[] args, bool alreadySeen, string? executable)
+    {
+        if (alreadySeen || !args.Contains(Updated)) return false;
+
+        // A bridge can forward the original version if it replaced that executable first.
+        foreach (var arg in args)
+        {
+            if (arg.StartsWith(UpgradedFrom, StringComparison.Ordinal)
+                && Version.TryParse(arg[UpgradedFrom.Length..], out var origin))
+                return IsLegacyVersion(origin);
+        }
+
+        if (executable is null) return false;
+        try
+        {
+            var file = FileVersionInfo.GetVersionInfo(executable + ".old");
+            return IsLegacyVersion(new Version(file.FileMajorPart, file.FileMinorPart, file.FileBuildPart, file.FilePrivatePart));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    static bool IsLegacyVersion(Version version)
+    {
+        var normalized = new Version(version.Major, version.Minor, Math.Max(0, version.Build), Math.Max(0, version.Revision));
+        return normalized > new Version(0, 0, 0, 0) && normalized <= LegacyNoticeCutoff;
+    }
+
+    static readonly Regex Number = new(@"(\d+)\.(\d+)(?:\.(\d+)(?:\.(\d+))?)?([a-z])?", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    static readonly Regex PopupBlock = new(@"(?m)^<!-- flotilla-popup[ \t]*\r?\n([\s\S]*?)\r?\n-->\z", RegexOptions.Compiled);
 
     public static string Current
     {
         get
         {
             var version = Assembly.GetExecutingAssembly().GetName().Version ?? new Version(0, 0, 0);
-            return $"{version.Major}.{version.Minor}.{Math.Max(0, version.Build)}";
+            return version.ToString(version.Revision > 0 ? 4 : 3);
         }
     }
 
@@ -38,11 +87,11 @@ public sealed class Updater(HttpClient http)
 
     public async Task<Update?> CheckAsync()
     {
-        if (IndependentBuild) return null;
         using var request = new HttpRequestMessage(HttpMethod.Get, LatestRelease);
         request.Headers.Accept.ParseAdd("application/vnd.github+json");
         if (etag is not null) request.Headers.TryAddWithoutValidation("If-None-Match", etag);
         using var response = await http.SendAsync(request);
+        if (response.StatusCode == System.Net.HttpStatusCode.NotFound) return null;
         if (response.StatusCode != System.Net.HttpStatusCode.NotModified)
         {
             response.EnsureSuccessStatusCode();
@@ -52,9 +101,18 @@ public sealed class Updater(HttpClient http)
         if (latest is null) return null;
 
         var update = Parse(latest);
-        if (update is null || !IsNewer(update.Version, Current)) return null;
+        if (update is null || !IsNewer(update.Version, Current)
+            || !ReleaseUrl(update.Page, "tag/") || !ReleaseUrl(update.Download, "download/")
+            || !update.Download.EndsWith("/" + AssetName, StringComparison.OrdinalIgnoreCase)
+            || update.Sha256 is not { Length: 64 } digest || !digest.All(Uri.IsHexDigit) || update.Size <= 0)
+            return null;
         return update.Sha256 is { } hash && await IsRunningAsync(hash) ? null : update;
     }
+
+    static bool ReleaseUrl(string value, string path) =>
+        Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps
+        && uri.IsDefaultPort && uri.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase)
+        && uri.AbsolutePath.StartsWith("/Landomatic/Flotilla/releases/" + path, StringComparison.OrdinalIgnoreCase);
 
     static string? ownHash;
 
@@ -79,7 +137,6 @@ public sealed class Updater(HttpClient http)
 
     public async Task<long?> DownloadsAsync()
     {
-        if (IndependentBuild) return null;
         using var request = new HttpRequestMessage(HttpMethod.Get, Releases);
         request.Headers.Accept.ParseAdd("application/vnd.github+json");
         using var response = await http.SendAsync(request);
@@ -112,15 +169,40 @@ public sealed class Updater(HttpClient http)
             if (!asset.Text("name").Equals(AssetName, StringComparison.OrdinalIgnoreCase)) continue;
 
             var digest = asset.Text("digest");
+            var notes = root.Text("body").Trim();
+            var popup = PopupBlock.Match(notes);
             return new Update(
                 version,
-                root.Text("body").Trim(),
+                popup.Success ? notes[..popup.Index].TrimEnd() : notes,
                 root.Text("html_url"),
                 asset.Text("browser_download_url"),
                 asset.Number("size"),
-                digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) ? digest[7..] : null);
+                digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) ? digest[7..] : null)
+            {
+                PopupSummaries = popup.Success ? ReadPopupSummaries(popup.Groups[1].Value) : null
+            };
         }
         return null;
+    }
+
+    static IReadOnlyDictionary<string, string>? ReadPopupSummaries(string value)
+    {
+        try
+        {
+            using var json = JsonDocument.Parse(value);
+            if (json.RootElement.ValueKind != JsonValueKind.Object) return null;
+            var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var entry in json.RootElement.EnumerateObject())
+            {
+                if (entry.Value.ValueKind == JsonValueKind.String && entry.Value.GetString()?.Trim() is { Length: > 0 and <= Update.PopupNotesLimit } summary)
+                    result.TryAdd(entry.Name, summary);
+            }
+            return result;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     public static string? VersionIn(string text) => Number.Match(text) is { Success: true } match ? match.Value.ToLowerInvariant() : null;
@@ -139,18 +221,20 @@ public sealed class Updater(HttpClient http)
 
     static int[] Parts(string version)
     {
-        if (Number.Match(version) is not { Success: true } match) return [0, 0, 0, 0];
+        if (Number.Match(version) is not { Success: true } match) return [0, 0, 0, 0, 0];
 
         int Part(int group) => match.Groups[group].Success ? int.Parse(match.Groups[group].Value) : 0;
-        var letter = match.Groups[4].Success ? char.ToLowerInvariant(match.Groups[4].Value[0]) - 'a' + 1 : 0;
-        return [Part(1), Part(2), Part(3), letter];
+        var letter = match.Groups[5].Success ? char.ToLowerInvariant(match.Groups[5].Value[0]) - 'a' + 1 : 0;
+        return [Part(1), Part(2), Part(3), Part(4), letter];
     }
 
     public static string Pending => Environment.ProcessPath! + ".new";
 
     public async Task<string> DownloadAsync(Update update, IProgress<double> progress, CancellationToken cancel = default)
     {
-        if (IndependentBuild) throw new InvalidOperationException("Automatic app updates are disabled.");
+        if (!ReleaseUrl(update.Download, "download/") || !update.Download.EndsWith("/" + AssetName, StringComparison.OrdinalIgnoreCase)
+            || update.Sha256 is not { Length: 64 } digest || !digest.All(Uri.IsHexDigit) || update.Size <= 0)
+            throw new IOException("This release does not have a verified Flotilla executable.");
         var target = Pending;
         if (await IsDownloadedAsync(target, update, cancel)) return target;
 
@@ -197,7 +281,6 @@ public sealed class Updater(HttpClient http)
 
     public static Process? Install(string downloaded, string arguments = "")
     {
-        if (IndependentBuild) return null;
         var current = Environment.ProcessPath!;
         var old = current + ".old";
         File.Delete(old);
@@ -205,13 +288,15 @@ public sealed class Updater(HttpClient http)
         try
         {
             File.Move(downloaded, current);
+            return Process.Start(new ProcessStartInfo(current, arguments) { UseShellExecute = true })
+                ?? throw new IOException("The updated Flotilla did not start.");
         }
         catch
         {
+            if (File.Exists(current)) File.Move(current, downloaded);
             File.Move(old, current);
             throw;
         }
-        return Process.Start(new ProcessStartInfo(current, arguments) { UseShellExecute = true });
     }
 
     // Right after an update the old copy is still closing, and Windows won't delete a running exe, so keep trying for a while.

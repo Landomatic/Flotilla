@@ -290,12 +290,12 @@
         <Setter Property="Margin" Value="8,0,0,0"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
         <Setter Property="Focusable" Value="False"/>
-        <Setter Property="ToolTip" Value="Still being tested. Tell me if it gets something wrong."/>
+        <Setter Property="ToolTip" Value="{ui:Translate &quot;Still being tested. Tell me if it gets something wrong.&quot;}"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ContentControl">
                     <Border Padding="6,1,6,2" CornerRadius="8" Background="{StaticResource TagBack}" BorderBrush="{StaticResource AccentRing}" BorderThickness="1">
-                        <TextBlock Text="BETA" FontSize="10" FontWeight="Bold" Foreground="{StaticResource AccentText}"/>
+                        <TextBlock Text="{ui:Translate 'BETA'}" FontSize="10" FontWeight="Bold" Foreground="{StaticResource AccentText}"/>
                     </Border>
                 </ControlTemplate>
             </Setter.Value>
@@ -399,6 +399,25 @@
         </Setter>
     </Style>
 
+    <Style x:Key="PreviewAvailability" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource Danger}"/>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsInstalled}" Value="True">
+                <Setter Property="Foreground" Value="{StaticResource Warn}"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="PreviewActivation" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource Text}"/>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding CurrentState}" Value="On">
+                <Setter Property="Foreground" Value="{StaticResource Warn}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding CurrentState}" Value="Off">
+                <Setter Property="Foreground" Value="{StaticResource Danger}"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
     <Style x:Key="ProfilePreviewRow" TargetType="ListViewItem">
         <Setter Property="Foreground" Value="{StaticResource Text}"/>
         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
@@ -605,7 +624,7 @@
         <Setter Property="Width" Value="30"/>
         <Setter Property="Height" Value="30"/>
         <Setter Property="Cursor" Value="Hand"/>
-        <Setter Property="ToolTip" Value="Add to favourites"/>
+        <Setter Property="ToolTip" Value="{ui:Translate &quot;Add to favourites&quot;}"/>
         <Setter Property="AutomationProperties.Name" Value="Favourite"/>
         <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
         <Setter Property="Template">
@@ -622,7 +641,7 @@
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Star" Property="Stroke" Value="{StaticResource Warn}"/>
                             <Setter TargetName="Star" Property="Fill" Value="{StaticResource Warn}"/>
-                            <Setter Property="ToolTip" Value="Remove from favourites"/>
+                            <Setter Property="ToolTip" Value="{ui:Translate &quot;Remove from favourites&quot;}"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -665,7 +684,7 @@
                                     <StackPanel Orientation="Horizontal">
                                         <Path x:Name="BadgeIcon" Data="{StaticResource IconCheck}" Style="{StaticResource Icon}" Stroke="{StaticResource AccentText}"
                                               Width="10" Height="10" StrokeThickness="2.2" Margin="0,1,5,0"/>
-                                        <TextBlock x:Name="BadgeText" Text="{Binding Badge}" Foreground="{StaticResource AccentText}" FontSize="12" FontWeight="Bold"/>
+                                        <TextBlock x:Name="BadgeText" Text="{ui:Translate Badge, IsPath=True}" Foreground="{StaticResource AccentText}" FontSize="12" FontWeight="Bold"/>
                                     </StackPanel>
                                 </Border>
 
@@ -694,7 +713,7 @@
                                             </Border>
                                         </StackPanel>
                                         <Border x:Name="TagChip" Grid.Column="1" Margin="8,0,0,0" HorizontalAlignment="Right" MaxWidth="120" Background="{StaticResource TagBack}" CornerRadius="{StaticResource RoundLarge}" Padding="8,2,8,3">
-                                            <TextBlock Text="{Binding Tag}" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource TagText}" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{ui:Translate Tag, IsPath=True}" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource TagText}" TextTrimming="CharacterEllipsis"/>
                                         </Border>
                                     </Grid>
                                 </StackPanel>
@@ -775,10 +794,10 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Thumb">
-                    <Border x:Name="Bar" Background="{StaticResource Ghost}" CornerRadius="3"/>
+                    <Border x:Name="Bar" Background="{TemplateBinding Background}" CornerRadius="3"/>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bar" Property="Background" Value="{StaticResource GhostHover}"/>
+                            <Setter TargetName="Bar" Property="Background" Value="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}}"/>
                         </Trigger>
                         <Trigger Property="IsDragging" Value="True">
                             <Setter TargetName="Bar" Property="Background" Value="{StaticResource Muted}"/>
@@ -789,9 +808,11 @@
         </Setter>
     </Style>
 
-    <Style TargetType="ScrollBar">
+    <Style x:Key="ScrollBarBase" TargetType="ScrollBar">
         <Setter Property="Width" Value="8"/>
         <Setter Property="MinWidth" Value="8"/>
+        <Setter Property="Background" Value="{StaticResource Ghost}"/>
+        <Setter Property="Foreground" Value="{StaticResource GhostHover}"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ScrollBar">
@@ -803,7 +824,7 @@
                             <RepeatButton Style="{StaticResource PageButton}" Command="ScrollBar.PageDownCommand"/>
                         </Track.IncreaseRepeatButton>
                         <Track.Thumb>
-                            <Thumb Style="{StaticResource ScrollThumb}"/>
+                            <Thumb Style="{StaticResource ScrollThumb}" Background="{TemplateBinding Background}" Foreground="{TemplateBinding Foreground}"/>
                         </Track.Thumb>
                     </Track>
                 </ControlTemplate>
@@ -826,7 +847,7 @@
                                     <RepeatButton Style="{StaticResource PageButton}" Command="ScrollBar.PageRightCommand"/>
                                 </Track.IncreaseRepeatButton>
                                 <Track.Thumb>
-                                    <Thumb Style="{StaticResource ScrollThumb}"/>
+                                    <Thumb Style="{StaticResource ScrollThumb}" Background="{TemplateBinding Background}" Foreground="{TemplateBinding Foreground}"/>
                                 </Track.Thumb>
                             </Track>
                         </ControlTemplate>
@@ -834,6 +855,30 @@
                 </Setter>
             </Trigger>
         </Style.Triggers>
+    </Style>
+
+    <Style TargetType="ScrollBar" BasedOn="{StaticResource ScrollBarBase}"/>
+
+    <Style x:Key="WideScrollBar" TargetType="ScrollBar" BasedOn="{StaticResource ScrollBarBase}">
+        <Style.Triggers>
+            <Trigger Property="Orientation" Value="Vertical">
+                <Setter Property="Width" Value="14"/>
+                <Setter Property="MinWidth" Value="14"/>
+                <Setter Property="Background" Value="{StaticResource Faint}"/>
+                <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="PageScroller" TargetType="ScrollViewer">
+        <Style.Resources>
+            <Style TargetType="ScrollBar" BasedOn="{StaticResource WideScrollBar}"/>
+        </Style.Resources>
+        <Setter Property="Margin" Value="0,0,20,0"/>
+        <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
+        <Setter Property="HorizontalScrollBarVisibility" Value="Disabled"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="ui:ScrollFade.Enabled" Value="True"/>
     </Style>
 
     <Style TargetType="ContextMenu">

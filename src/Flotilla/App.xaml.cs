@@ -8,7 +8,13 @@ public partial class App : Application
 {
     protected override void OnStartup(StartupEventArgs e)
     {
-        if (e.Args.Length > 0 && (e.Args[0] == SteamDirectImport.Worker || e.Args[0] == SteamDirectImport.RemoveWorker))
+        if (e.Args.Length > 0 && SteamDirectImport.IsQueryWorker(e.Args[0]))
+        {
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            _ = RunSteamQueryWorkerAsync(e.Args);
+            return;
+        }
+        if (e.Args.Length > 0 && SteamDirectImport.IsWorker(e.Args[0]))
         {
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
             _ = RunImportWorkerAsync(e.Args);
@@ -22,13 +28,22 @@ public partial class App : Application
 
         DispatcherUnhandledException += OnCrash;
         base.OnStartup(e);
+        try { Mods.UpgradeData.Migrate(Paths.ImportTestData, Paths.AppData); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            MessageBox.Show($"Flotilla could not finish copying your saved data. It will retry the next time you open Flotilla.\n\n{ex.Message}",
+                "Flotilla data upgrade", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
         var settings = Settings.Load();
+        Flotilla.UI.AppLanguage.Current.Select(settings.Language);
         Flotilla.UI.Themes.Apply(this, settings.Theme);
         Links.Listen();
-        Links.Register();
-        if (!Updater.IndependentBuild && settings.SendErrorReports) _ = ErrorReports.SendPendingAsync();
+        if (!e.Args.Contains(Featured.PreviewFlag)) Links.Register();
+        if (ErrorReports.Enabled && settings.SendErrorReports) _ = ErrorReports.SendPendingAsync();
         new MainWindow().Show();
     }
+
+    async Task RunSteamQueryWorkerAsync(string[] args) => Shutdown(await SteamDirectImport.WorkQueryAsync(args));
 
     async Task RunImportWorkerAsync(string[] args) => Shutdown(await SteamDirectImport.WorkAsync(args));
 

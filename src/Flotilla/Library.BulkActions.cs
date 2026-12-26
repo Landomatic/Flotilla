@@ -2,6 +2,7 @@ using System.IO;
 using System.Text.Json;
 using Flotilla.Mods;
 using Flotilla.Steam;
+using Flotilla.UI;
 using Microsoft.VisualBasic.FileIO;
 
 namespace Flotilla;
@@ -10,47 +11,94 @@ public sealed partial class Library
 {
     public HashSet<ulong> ManagedDownloadIds()
     {
-        var regular = new SteamCmd(Path.Combine(Path.GetDirectoryName(Paths.RegularProfiles)!, "steamcmd"));
-        return steam.InstalledManifests().Concat(regular.InstalledManifests())
+        var previous = new SteamCmd(Path.Combine(Paths.ImportTestData, "steamcmd"));
+        return steam.InstalledManifests().Concat(previous.InstalledManifests())
             .Where(item => item.Key > 0 && item.Value > 0).Select(item => item.Key).ToHashSet();
+    }
+
+    public InstalledMod? ManagedDownloadForDetails(ulong id)
+    {
+        var mod = Installed.FirstOrDefault(mod => mod.Source == ModSource.Download && mod.WorkshopId == id
+            && !mod.IsHidden && mod.CopyConflict is null);
+        return mod is not null && ManagedDownloadIds().Contains(id) ? mod : null;
+    }
+
+    public async Task RemoveManagedDownloadFromDetailsAsync(InstalledMod mod)
+    {
+        if (Busy) { Status.Warn(AppLanguage.Text("Wait for the current mod operation to finish.")); return; }
+        if (GameIsRunning()) { Status.Warn(AppLanguage.Text("Close UBOAT and its launcher before removing mods.")); return; }
+        if (mod.Source != ModSource.Download || mod.IsHidden || mod.WorkshopId is not > 0 || !Installed.Contains(mod)) return;
+
+        Importing = true;
+        try
+        {
+            var managed = ManagedDownloadIds();
+            var conflicts = visibility.LocalCopyConflicts().Keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            if (!BulkModRemoval.CanRemove(mod.Folder, managed, conflicts)) return;
+            var result = await BulkModRemoval.RunAsync([mod.Folder], SteamDirectImport.UnsubscribeAsync, GameIsRunning,
+                managedDownloads: managed, mods: Paths.Mods, conflicts: conflicts,
+                recycleDownload: path => FileSystem.DeleteDirectory(path, UIOption.OnlyErrorDialogs,
+                    RecycleOption.SendToRecycleBin, UICancelOption.ThrowException));
+            if (result.Failures.FirstOrDefault() is { } failure)
+            {
+                Status.Warn(failure.Reason);
+                return;
+            }
+            if (!result.Removed.Contains(mod.Key)) return;
+            Installed.Remove(mod);
+            if (Save($"Uninstalled {mod.Name}")) Status.Say(string.Format(AppLanguage.Text("Uninstalled {0}."), mod.Name));
+            SyncTiles();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+            Status.Warn(error.Message);
+        }
+        finally { Importing = false; }
     }
 
     public void DisableAllMods()
     {
-        if (Busy) { Status.Warn("Wait for the current mod operation to finish."); return; }
-        if (GameIsRunning()) { Status.Warn("Close UBOAT and its launcher before disabling mods."); return; }
+        if (Busy) { Status.Warn(AppLanguage.Text("Wait for the current mod operation to finish.")); return; }
+        if (GameIsRunning()) { Status.Warn(AppLanguage.Text("Close UBOAT and its launcher before changing mod states.")); return; }
         foreach (var mod in Installed) mod.Enabled = false;
-        if (Save("Disabled all mods")) Status.Say("Disabled all mods. Files and saved profiles were kept.");
+        if (Save("Disabled all mods")) Status.Say(AppLanguage.Text("Disabled all mods. Files and saved profiles were kept."));
     }
 
     public void HideAllMods()
     {
-        if (Busy) { Status.Warn("Wait for the current mod operation to finish."); return; }
-        if (GameIsRunning()) { Status.Warn("Close UBOAT and its launcher before hiding mods."); return; }
+        if (Busy) { Status.Warn(AppLanguage.Text("Wait for the current mod operation to finish.")); return; }
+        if (GameIsRunning()) { Status.Warn(AppLanguage.Text("Close UBOAT and its launcher before changing mod states.")); return; }
         var targets = Installed.Where(m => m.CanHide).ToList();
-        if (targets.Count == 0) { Status.Say("There are no installed mods that can be hidden."); return; }
+        if (targets.Count == 0) { Status.Say(AppLanguage.Text("No installed mods can be changed.")); return; }
         var skipped = Installed.Count - targets.Count;
         foreach (var mod in targets) mod.IsHidden = true;
         if (Save("Hid all installed mods"))
-            Status.Say("Hid all available mods without deleting files or unsubscribing. Local folders were parked outside Mods; Off or On restores them. Steam may need restarting; Play UBOAT handles the refresh."
-                + (skipped > 0 ? $" Skipped {skipped} missing or invalid entries." : ""));
+            SayBulkActivation("Available mods hidden. Local copies were moved to the Hidden folder. Play UBOAT refreshes Steam if needed.", skipped);
     }
 
     public void TurnOnAllMods()
     {
-        if (Busy) { Status.Warn("Wait for the current mod operation to finish."); return; }
-        if (GameIsRunning()) { Status.Warn("Close UBOAT and its launcher before enabling mods."); return; }
+        if (Busy) { Status.Warn(AppLanguage.Text("Wait for the current mod operation to finish.")); return; }
+        if (GameIsRunning()) { Status.Warn(AppLanguage.Text("Close UBOAT and its launcher before changing mod states.")); return; }
         var targets = Installed.Where(m => m.CanHide).ToList();
-        if (targets.Count == 0) { Status.Say("There are no installed mods that can be turned on."); return; }
+        if (targets.Count == 0) { Status.Say(AppLanguage.Text("No installed mods can be changed.")); return; }
         foreach (var mod in targets) mod.Enabled = true;
         if (Save("Turned on all installed mods"))
-            Status.Say("Turned on all available mods and made them visible. Missing or invalid entries were left unchanged. Steam may need restarting; Play UBOAT handles the refresh.");
+            SayBulkActivation("Available mods turned on. Play UBOAT refreshes Steam if needed.", Installed.Count - targets.Count);
     }
 
-    public async Task<string?> DeleteAllModsAsync(IReadOnlyList<ModFolder> confirmed, IReadOnlySet<ulong> managedDownloads)
+    void SayBulkActivation(string message, int skipped)
+    {
+        var text = AppLanguage.Text(message);
+        if (skipped > 0) text += " " + string.Format(AppLanguage.Text("Skipped missing or invalid entries: {0}."), skipped);
+        Status.Say(text);
+    }
+
+    public async Task<string?> DeleteAllModsAsync(IReadOnlyList<ModFolder> confirmed, IReadOnlySet<ulong> managedDownloads,
+        IReadOnlySet<string> keptConflicts)
     {
         if (Busy) return "Wait for the current mod operation to finish.";
-        if (GameIsRunning()) return "Close UBOAT and its launcher before deleting mods.";
+        if (GameIsRunning()) return AppLanguage.Text("Close UBOAT and its launcher before removing mods.");
         // Reject a stale confirmation if the library changed while the dialog was open.
         var current = Installed.Select(m => m.Folder).ToList();
         if (!confirmed.SequenceEqual(current)) return "The installed list changed. Review Delete all mods again.";
@@ -60,7 +108,8 @@ public sealed partial class Library
         var receipts = ManagedDownloadIds();
         if (confirmed.Any(m => m.Source == ModSource.Download && managedDownloads.Contains(m.WorkshopId ?? 0) && !receipts.Contains(m.WorkshopId ?? 0)))
             return "Download records changed. Nothing was deleted; review the confirmation again.";
-        if (!confirmed.Any(m => BulkModRemoval.CanRemove(m, managedDownloads))) return "Only protected local mods remain. Nothing was changed.";
+        var conflicts = visibility.LocalCopyConflicts().Keys.Concat(keptConflicts).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (!confirmed.Any(m => BulkModRemoval.CanRemove(m, managedDownloads, conflicts))) return "Only protected local mods remain. Nothing was changed.";
         var backup = Path.Combine(Paths.AppData, "bulk removal backups", DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N"));
         try
         {
@@ -73,7 +122,7 @@ public sealed partial class Library
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         { return "Nothing was deleted: couldn't back up the current lists. " + e.Message; }
 
-        foreach (var mod in Installed.Where(m => BulkModRemoval.CanRemove(m.Folder, managedDownloads)))
+        foreach (var mod in Installed.Where(m => BulkModRemoval.CanRemove(m.Folder, managedDownloads, conflicts)))
         { mod.Enabled = false; mod.IsHidden = false; }
         if (!Save("Disabled removable Workshop mods before bulk removal")) return "Nothing was deleted: couldn't save the updated setup.";
         var actualTargets = confirmed.Select(m => Installed.FirstOrDefault(current => current.Key.Equals(m.Key, StringComparison.OrdinalIgnoreCase))?.Folder ?? m).ToList();
@@ -84,7 +133,8 @@ public sealed partial class Library
             result = await BulkModRemoval.RunAsync(actualTargets, SteamDirectImport.UnsubscribeAsync,
                 GameIsRunning, (done, total) => Status.Work("Deleting all mods", $"Removing {done} of {total}", (double)done / total),
                 managedDownloads, Paths.Mods,
-                path => FileSystem.DeleteDirectory(path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin, UICancelOption.ThrowException));
+                path => FileSystem.DeleteDirectory(path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin, UICancelOption.ThrowException),
+                conflicts);
             // Record failures before updating the UI so a partial result is reviewable.
             File.WriteAllText(Path.Combine(backup, "result.json"), JsonSerializer.Serialize(result, new JsonSerializerOptions { WriteIndented = true }));
         }

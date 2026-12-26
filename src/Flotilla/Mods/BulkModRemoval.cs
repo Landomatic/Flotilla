@@ -10,19 +10,20 @@ public static class BulkModRemoval
 {
     // Operates only on the explicit snapshot shown at confirmation; never rescans
     // or deletes the parent Mods directory (which also contains user data).
-    public static bool CanRemove(ModFolder mod, IReadOnlySet<ulong>? managedDownloads = null) =>
-        mod.Source is ModSource.Steam or ModSource.Missing
-        || mod.Source == ModSource.Download && mod.WorkshopId is > 0 && managedDownloads?.Contains(mod.WorkshopId.Value) == true;
+    public static bool CanRemove(ModFolder mod, IReadOnlySet<ulong>? managedDownloads = null, IReadOnlySet<string>? conflicts = null) =>
+        conflicts?.Contains(mod.Key) != true && (mod.Source is ModSource.Steam or ModSource.Missing
+        || mod.Source == ModSource.Download && mod.WorkshopId is > 0 && managedDownloads?.Contains(mod.WorkshopId.Value) == true);
 
     public static async Task<RemovalResult> RunAsync(IReadOnlyList<ModFolder> targets,
         Func<ulong, Task<ImportAttempt>> unsubscribe,
         Func<bool> mustStop, Action<int, int>? progress = null,
-        IReadOnlySet<ulong>? managedDownloads = null, string? mods = null, Action<string>? recycleDownload = null)
+        IReadOnlySet<ulong>? managedDownloads = null, string? mods = null, Action<string>? recycleDownload = null,
+        IReadOnlySet<string>? conflicts = null)
     {
         var removed = new List<string>();
         var failed = new List<RemovalFailure>();
-        var kept = targets.Where(m => !CanRemove(m, managedDownloads)).ToList();
-        var removable = targets.Where(m => CanRemove(m, managedDownloads)).ToList();
+        var kept = targets.Where(m => !CanRemove(m, managedDownloads, conflicts)).ToList();
+        var removable = targets.Where(m => CanRemove(m, managedDownloads, conflicts)).ToList();
         for (var i = 0; i < removable.Count; i++)
         {
             var mod = removable[i];

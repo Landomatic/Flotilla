@@ -11,11 +11,22 @@ namespace Flotilla.Views;
 
 public sealed record HeroDot(int Index, bool Current);
 
-public sealed class HeroRow(IReadOnlyList<ModTile> tiles, bool featured) : Observable
+public sealed class HeroRow(IReadOnlyList<ModTile> tiles, bool featured, IReadOnlySet<ulong>? steamItems = null) : Observable
 {
     public IReadOnlyList<ModTile> Tiles { get; } = tiles;
-    public string Label { get; } = featured ? "Featured" : "Most subscribed on the Workshop";
+    public string Label => AppLanguage.Text(Featured ? "Featured" : "Most subscribed on the Workshop");
+    internal bool Featured { get; } = featured;
+    internal void RefreshLanguage()
+    {
+        Raise(nameof(Label));
+        Raise(nameof(Title));
+    }
     public ModTile Tile => Tiles[Index];
+    internal IReadOnlySet<ulong> SteamItems { get; } = steamItems ?? new HashSet<ulong>();
+    public bool IsSteamItem => SteamItems.Contains(Tile.Id);
+    public bool IsUboatMod => !IsSteamItem;
+    public string Title => Tile.Title.Length == 0
+        ? string.Format(AppLanguage.Text("Steam Community item #{0}"), Tile.Id) : Tile.Title;
     public IReadOnlyList<HeroDot> Dots => Tiles.Count < 2 ? [] : [.. Tiles.Select((_, i) => new HeroDot(i, i == Index))];
     public bool Paused { get; set; }
 
@@ -26,6 +37,9 @@ public sealed class HeroRow(IReadOnlyList<ModTile> tiles, bool featured) : Obser
         {
             if (!Set(ref field, value)) return;
             Raise(nameof(Tile));
+            Raise(nameof(Title));
+            Raise(nameof(IsSteamItem));
+            Raise(nameof(IsUboatMod));
             Raise(nameof(Dots));
         }
     }
@@ -51,7 +65,8 @@ public partial class WorkshopView : UserControl
 {
     const double CardWidth = 220;
     const double Gap = 18;
-    const double Gutters = 56;
+    // The resize event now measures the inset scroller; keep room for its wider scrollbar.
+    const double Gutters = 62;
 
     string query = "";
     string sort = "popular";
@@ -98,12 +113,18 @@ public partial class WorkshopView : UserControl
 
     public bool ShowsAuthor => author != 0;
 
+    public void RefreshLanguage()
+    {
+        hero?.RefreshLanguage();
+        Refresh();
+    }
+
     public void ShowAuthor(ulong id, string name)
     {
         authorLookup?.Cancel();
         authorLookup = new CancellationTokenSource();
         authorItems = null;
-        authorLookupNote = " · checking collaborations…";
+        authorLookupNote = "Checking collaborations…";
         author = id;
         authorName = name;
         Refresh();
@@ -118,7 +139,7 @@ public partial class WorkshopView : UserControl
             var found = await Steam.WorkshopCreators.Shared.AuthorItemsAsync(id, cancel);
             if (cancel.IsCancellationRequested || author != id) return;
             authorItems = found;
-            authorLookupNote = found is null ? " · couldn't check collaborations" : "";
+            authorLookupNote = found is null ? "Couldn't check collaborations" : "";
             Refresh();
         }
         catch (OperationCanceledException) { }
@@ -140,7 +161,7 @@ public partial class WorkshopView : UserControl
 
     void OnLibraryChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(Library.Tiles) or nameof(Library.WorkshopError) or nameof(Library.FeaturedIds)
+        if (e.PropertyName is nameof(Library.Tiles) or nameof(Library.WorkshopError) or nameof(Library.FeaturedIds) or nameof(Library.FeaturedSteamItems)
             || e.PropertyName == nameof(Library.FavouriteCount) && favouritesOnly) Refresh();
     }
 
@@ -180,9 +201,16 @@ public partial class WorkshopView : UserControl
         Raise(Opened, sender);
     }
 
-    void OnHeroOpen(object sender, RoutedEventArgs e) => Raise(Opened, sender);
+    void OnHeroOpen(object sender, RoutedEventArgs e)
+    {
+        if (hero is { IsSteamItem: true }) Shell.OpenInSteam(hero.Tile.Id);
+        else Raise(Opened, sender);
+    }
 
-    void OnHeroInstall(object sender, RoutedEventArgs e) => Raise(InstallRequested, sender);
+    void OnHeroInstall(object sender, RoutedEventArgs e)
+    {
+        if (hero is { IsUboatMod: true }) Raise(InstallRequested, sender);
+    }
 
     void OnRetry(object sender, RoutedEventArgs e) => RetryRequested?.Invoke();
 
@@ -219,12 +247,13 @@ public partial class WorkshopView : UserControl
         var all = library.Tiles;
         if (all.Count == 0)
         {
-            Rows.ItemsSource = new object[]
-            {
+            var unavailableRows = new List<object>();
+            if (author == 0 && query.Length == 0 && Hero(library) is { } featured) unavailableRows.Add(featured);
+            unavailableRows.Add(
                 library.WorkshopError is null
                     ? new MessageRow("Reading the Steam Workshop", "The first visit takes about half a minute. After that the list opens straight away.", Scanning: true)
-                    : new MessageRow("Couldn't reach the Steam Workshop", "Check your internet connection, then try again.", CanRetry: true),
-            };
+                    : new MessageRow("Couldn't reach the Steam Workshop", "Check your internet connection, then try again.", CanRetry: true));
+            Rows.ItemsSource = unavailableRows;
             return;
         }
 
@@ -243,16 +272,18 @@ public partial class WorkshopView : UserControl
         var rows = new List<object>();
         if (author != 0)
         {
-            rows.Add(new SectionRow($"Mods by {authorName}", (tiles.Count == 1 ? "1 mod" : $"{tiles.Count:N0} mods") + authorLookupNote, sort, hideInstalled, favouritesOnly, Clearable: true));
+            rows.Add(new SectionRow(string.Format(AppLanguage.Text("Mods by {0}"), authorName),
+                ModCount(tiles.Count) + (authorLookupNote.Length == 0 ? "" : " · " + AppLanguage.Text(authorLookupNote)),
+                sort, hideInstalled, favouritesOnly, Clearable: true));
         }
         else if (query.Length == 0)
         {
-            rows.Add(Hero(library));
-            rows.Add(new SectionRow("All mods", $"{tiles.Count:N0} mods", sort, hideInstalled, favouritesOnly));
+            if (Hero(library) is { } featured) rows.Add(featured);
+            rows.Add(new SectionRow(AppLanguage.Text("All mods"), ModCount(tiles.Count), sort, hideInstalled, favouritesOnly));
         }
         else
         {
-            rows.Add(new SectionRow("Results", $"{tiles.Count:N0} of {all.Count:N0}", sort, hideInstalled, favouritesOnly));
+            rows.Add(new SectionRow(AppLanguage.Text("Results"), string.Format(AppLanguage.Text("{0:N0} of {1:N0}"), tiles.Count, all.Count), sort, hideInstalled, favouritesOnly));
         }
 
         rows.AddRange(tiles.Chunk(columns).Select(chunk => new TileRow(chunk, columns)));
@@ -266,13 +297,25 @@ public partial class WorkshopView : UserControl
         Rows.ItemsSource = rows;
     }
 
-    HeroRow Hero(Library library)
+    HeroRow? Hero(Library library)
     {
-        var byId = library.Tiles.ToDictionary(t => t.Id);
-        var featured = library.FeaturedIds.Select(byId.GetValueOrDefault).OfType<ModTile>().ToList();
-        List<ModTile> picks = featured.Count > 0 ? featured : [library.Tiles.MaxBy(t => t.Item.Subscribers)!];
+        var byId = library.Tiles.ToDictionary(tile => tile.Id);
+        var external = library.FeaturedIds.Where(id => !byId.ContainsKey(id)).ToHashSet();
+        var featured = library.FeaturedIds.Select(id => byId.GetValueOrDefault(id)
+            ?? library.FeaturedSteamItems.GetValueOrDefault(id)
+            ?? (hero is { } previous && previous.SteamItems.Contains(id)
+                ? previous.Tiles.FirstOrDefault(tile => tile.Id == id) : null)
+            ?? new ModTile(Featured.DisplayItem(id, ""))).ToList();
+        var fallback = library.Tiles.MaxBy(tile => tile.Item.Subscribers);
+        List<ModTile> picks = featured.Count > 0 ? featured : fallback is null ? [] : [fallback];
+        if (picks.Count == 0) return null;
 
-        if (hero is null || !hero.Tiles.SequenceEqual(picks)) hero = new HeroRow(picks, featured.Count > 0);
+        if (hero is null || hero.Featured != (featured.Count > 0) || !hero.Tiles.SequenceEqual(picks) ||
+            !hero.SteamItems.SetEquals(external))
+            hero = new HeroRow(picks, featured.Count > 0, external);
         return hero;
     }
+
+    static string ModCount(int count) => count == 1 ? AppLanguage.Text("1 mod")
+        : string.Format(AppLanguage.Text("{0:N0} mods"), count);
 }
