@@ -16,6 +16,7 @@ public sealed class Settings
     public bool Maximized { get; set; }
 
     public bool ClearCacheBeforePlay { get; set; } = true;
+    public bool SkipUboatLauncher { get; set; }
     public bool PrioritiseGame { get; set; }
     public bool QuietWhilePlaying { get; set; } = true;
     public bool SyncSteamOrder { get; set; } = true;

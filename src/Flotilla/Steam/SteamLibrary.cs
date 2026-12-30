@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.Globalization;
 using System.Text.RegularExpressions;
@@ -16,6 +18,28 @@ public static class SteamLibrary
     static readonly Regex LibraryPath = new("\"path\"\\s+\"([^\"]+)\"", RegexOptions.Compiled);
 
     static string Root => Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) as string ?? DefaultSteam;
+
+    internal static ProcessStartInfo UboatLauncherBypass(string steamDirectory)
+    {
+        var start = new ProcessStartInfo(Path.Combine(steamDirectory, "steam.exe")) { UseShellExecute = false };
+        start.ArgumentList.Add("-applaunch");
+        start.ArgumentList.Add(Workshop.AppId.ToString(CultureInfo.InvariantCulture));
+        start.ArgumentList.Add("-skipLauncher");
+        return start;
+    }
+
+    internal static bool LaunchUboatWithoutLauncher()
+    {
+        try
+        {
+            using var process = Process.Start(UboatLauncherBypass(Root));
+            return process is not null;
+        }
+        catch (Exception e) when (e is Win32Exception or IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
 
     public static IEnumerable<string> SubscriptionFiles()
     {

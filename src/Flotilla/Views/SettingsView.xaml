@@ -82,6 +82,20 @@
                 </StackPanel>
             </Border>
 
+            <TextBlock Text="{ui:Translate &quot;Launcher&quot;}" Style="{StaticResource Section}"/>
+            <Border Style="{StaticResource Panel}">
+                <DockPanel Style="{StaticResource Option}">
+                    <ToggleButton DockPanel.Dock="Right" Style="{StaticResource Switch}" VerticalAlignment="Top" Margin="0,2,0,0"
+                                  IsChecked="{Binding Settings.SkipUboatLauncher}" Click="OnChanged"
+                                  AutomationProperties.Name="{ui:Translate &quot;Skip UBOAT launcher&quot;}"/>
+                    <StackPanel>
+                        <TextBlock Text="{ui:Translate &quot;Skip UBOAT launcher&quot;}" Style="{StaticResource Label}"/>
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="{ui:Translate &quot;Applies when you launch from Flotilla. Steam's saved launch options still apply.&quot;}"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
             <TextBlock Text="{ui:Translate &quot;Mods&quot;}" Style="{StaticResource Section}"/>
             <Border Style="{StaticResource Panel}">
                 <StackPanel>

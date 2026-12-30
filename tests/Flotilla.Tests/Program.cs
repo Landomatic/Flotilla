@@ -43,6 +43,18 @@ var preservedSubscription = System.Text.Json.JsonSerializer.Deserialize<Settings
 Check(preservedSubscription is { InstallAsSubscriptions: false, LegacyUpgradeNoticeSeen: false },
     "saved Off and the new notice state deserialize independently");
 
+Console.WriteLine("UBOAT launch settings");
+var legacyLaunchSettings = System.Text.Json.JsonSerializer.Deserialize<Settings>("{}");
+Check(legacyLaunchSettings is { SkipUboatLauncher: false }, "existing settings default to opening the launcher");
+var serializedLaunchSettings = System.Text.Json.JsonSerializer.Serialize(new Settings { SkipUboatLauncher = true });
+Check(System.Text.Json.JsonSerializer.Deserialize<Settings>(serializedLaunchSettings) is { SkipUboatLauncher: true },
+    "the launcher bypass preference persists in Flotilla settings");
+var steamPath = Path.Combine(temp, "Steam with spaces");
+var bypass = SteamLibrary.UboatLauncherBypass(steamPath);
+Check(bypass.FileName == Path.Combine(steamPath, "steam.exe") && !bypass.UseShellExecute
+    && bypass.ArgumentList.SequenceEqual(["-applaunch", "494840", "-skipLauncher"]),
+    "launcher bypass uses separate per-launch Steam arguments");
+
 Console.WriteLine("Base UBOAT version");
 var steamLibrary = Path.Combine(temp, "secondary Steam library");
 var steamapps = Path.Combine(steamLibrary, "steamapps");

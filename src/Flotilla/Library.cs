@@ -1847,7 +1847,10 @@ public sealed partial class Library : Observable
             }
         }
         await RestartSteamIfBehindAsync();
-        if (!Shell.Open($"steam://rungameid/{Workshop.AppId}"))
+        var launched = Settings.SkipUboatLauncher
+            ? SteamLibrary.LaunchUboatWithoutLauncher()
+            : Shell.Open($"steam://rungameid/{Workshop.AppId}");
+        if (!launched)
         {
             Status.Warn("Couldn't start UBOAT through Steam. Is Steam installed?");
             return;
