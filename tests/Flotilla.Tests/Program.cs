@@ -290,9 +290,24 @@ var japaneseConfig = WriteConfig(Path.Combine(settingsWorkshop, "nested", "設�
 var frenchConfig = WriteConfig(Path.Combine(settingsGame, "Paramètres Fixture Mod.json"), """{"enabled":true}""");
 WriteConfig(Path.Combine(settingsMods, "Unrelated", "config.ini"), "enabled=true");
 WriteConfig(Path.Combine(settingsWorkshop, "Manifest.json"), """{"name":"Fixture Mod"}""");
+var yamlOriginal = "# Preferences\r\n\r\nenabled: true   # Main switch\r\ncolor:\r\n  red: 0.05\r\n  green: 0.06\r\nother:\r\n  red: 0.07\r\npresets:\r\n  - name: green\r\n    enabled: true\r\nlabel: first\r\n  second\r\n";
+var workshopYaml = WriteConfig(Path.Combine(settingsWorkshop, "nested", "settings.YAML"), yamlOriginal);
+var localYaml = WriteConfig(Path.Combine(settingsMods, "mod-data", "Fixture Mod", "preferences.yml"), "active: true");
+WriteConfig(Path.Combine(settingsMods, "mod-data", "Fixture Mod", "Journals.yaml"), "entries:\n  - important: true");
+var yamlSettings = SettingsFile.Read(workshopYaml)!;
+Check(yamlSettings.Fields.Select(f => f.Key).SequenceEqual(["enabled", "color.red", "color.green", "other.red"])
+    && yamlSettings.About.Contains("original file"), "YAML exposes scalar mappings and directs complex settings to the original file");
+Check(yamlSettings.Fields[0] is { Kind: FieldKind.Switch, Description: "Main switch" }
+    && yamlSettings.Fields[1].Kind == FieldKind.Number, "YAML inline comments and scalar types are recognized");
+yamlSettings.Fields[0].IsOn = false;
+yamlSettings.Fields[1].Value = "0.09";
+Check(yamlSettings.Render(yamlOriginal) == yamlOriginal.Replace("enabled: true   #", "enabled: false   #").Replace("red: 0.05", "red: 0.09"),
+    "saving YAML preserves comments, nested repeated names, lists and line endings");
+var complexYaml = WriteConfig(Path.Combine(settingsWorkshop, "nested", "advanced-config.yml"), "presets: [green, red]\n");
+Check(SettingsFile.Read(complexYaml) is { Fields.Count: 0, About.Length: > 0 }, "a recognized settings file with only complex YAML is openable without editable fields");
 var discovered = SettingsFile.Find(settingsGame, settingsMods,
     [new ModFolder("steam:1234567890", ModSource.Steam, settingsWorkshop, new Manifest("Fixture Mod", "1", [], 1234567890))]);
-Check(discovered["steam:1234567890"].ToHashSet().SetEquals([ownConfig, dataConfig, localData, flatConfig, spanishConfig, japaneseConfig, frenchConfig]),
+Check(discovered["steam:1234567890"].ToHashSet().SetEquals([ownConfig, dataConfig, localData, flatConfig, spanishConfig, japaneseConfig, frenchConfig, workshopYaml, localYaml, complexYaml]),
     "settings discovery matches nested and localized files without claiming unrelated settings or a manifest");
 
 string WriteConfig(string path, string content)

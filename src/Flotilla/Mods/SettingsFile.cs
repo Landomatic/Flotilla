@@ -35,6 +35,9 @@ public sealed class SettingField(string key, string value, FieldKind kind, strin
 public sealed class SettingsFile
 {
     static readonly Regex Assignment = new(@"^\s*([A-Za-z_][\w.-]*)\s*[=:]\s*(.*?)\s*$", RegexOptions.Compiled);
+    static readonly Regex YamlAssignment = new(@"^([ ]*)([\p{L}_][\p{L}\p{N}_-]*):(?=[ \t]|$)[ \t]*([^#]*?)[ \t]*(?:(?<=\s)#.*)?$", RegexOptions.Compiled);
+    static readonly Regex YamlNumber = new(@"^[-+]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][-+]?[0-9]+)?$", RegexOptions.Compiled);
+    static readonly Regex YamlText = new(@"^[\p{L}][\p{L}\p{N} _.-]*$", RegexOptions.Compiled);
     static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
 
     SettingsFile(string path, string about, List<SettingField> fields, bool json)
@@ -50,12 +53,14 @@ public sealed class SettingsFile
     public string About { get; }
     public IReadOnlyList<SettingField> Fields { get; }
     public bool IsJson { get; }
+    bool IsYaml => YamlExtension(Path);
 
     public static SettingsFile? Read(string path)
     {
         try
         {
             var text = File.ReadAllText(path);
+            if (YamlExtension(path)) return FromYaml(path, text);
             return path.EndsWith(".json", StringComparison.OrdinalIgnoreCase) ? FromJson(path, text) : FromLines(path, text);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
@@ -124,7 +129,118 @@ public sealed class SettingsFile
         return fields.Count == 0 ? null : new SettingsFile(path, string.Join(" ", about), fields, json: false);
     }
 
+    static bool YamlExtension(string path) => System.IO.Path.GetExtension(path).ToLowerInvariant() is ".yaml" or ".yml";
+
+    static FieldKind? YamlKind(string value)
+    {
+        if (bool.TryParse(value, out _)) return FieldKind.Switch;
+        if (YamlNumber.IsMatch(value) && double.TryParse(value, System.Globalization.NumberStyles.Float,
+            System.Globalization.CultureInfo.InvariantCulture, out var number) && double.IsFinite(number)) return FieldKind.Number;
+        if (YamlText.IsMatch(value) && !value.Equals("null", StringComparison.OrdinalIgnoreCase)) return FieldKind.Text;
+        return null;
+    }
+
+    static SettingsFile? FromYaml(string path, string text)
+    {
+        var entries = YamlEntries(text, out var skipped);
+        var fields = entries?.Select(entry => new SettingField(entry.Key, entry.Value.Value, entry.Kind, entry.Help)).ToList();
+        if (entries is null || skipped)
+        {
+            const string note = "Some YAML settings need to be edited in the original file. Choose Open the file instead to view them.";
+            return new SettingsFile(path, AppLanguage.Text(note), fields ?? [], json: false);
+        }
+        return fields is { Count: > 0 } ? new SettingsFile(path, "", fields, json: false) : null;
+    }
+
+    static List<YamlEntry>? YamlEntries(string text, out bool skippedValues)
+    {
+        var lines = text.Replace("\r\n", "\n").Split('\n');
+        var entries = new List<YamlEntry>();
+        var parents = new List<(int Indent, string Path)>();
+        var keys = new HashSet<string>(StringComparer.Ordinal);
+        int? opaqueIndent = null;
+        var opaqueLine = -1;
+        skippedValues = false;
+        var notes = new List<string>();
+        bool documentStarted = false;
+
+        for (int i = 0; i < lines.Length; i++)
+        {
+            string line = lines[i];
+            string trimmed = line.Trim();
+            if (trimmed.StartsWith('#'))
+            {
+                notes.Add(trimmed[1..].Trim());
+                continue;
+            }
+            if (trimmed.Length == 0)
+            {
+                notes.Clear();
+                continue;
+            }
+            if (trimmed == "---" && !documentStarted)
+            {
+                documentStarted = true;
+                continue;
+            }
+            if (trimmed == "..." && !lines.Skip(i + 1).Any(rest => rest.Trim().Length > 0 && !rest.TrimStart().StartsWith('#')))
+                break;
+            if (trimmed is "---" or "..." || trimmed.StartsWith('%')) return null;
+            documentStarted = true;
+
+            int indent = line.Length - line.TrimStart().Length;
+            if (opaqueIndent is int skipped && indent > skipped)
+            {
+                // An indented continuation makes the preceding value unsafe to edit.
+                if (entries.Count > 0 && entries[^1].Line == opaqueLine)
+                    entries.RemoveAt(entries.Count - 1);
+                skippedValues = true;
+                notes.Clear();
+                continue;
+            }
+            opaqueIndent = null;
+            while (parents.Count > 0 && parents[^1].Indent >= indent)
+                parents.RemoveAt(parents.Count - 1);
+
+            var match = YamlAssignment.Match(line);
+            if (!match.Success)
+            {
+                opaqueIndent = indent;
+                opaqueLine = i;
+                skippedValues = true;
+                notes.Clear();
+                continue;
+            }
+            var name = match.Groups[2].Value;
+            var key = parents.Count > 0 ? parents[^1].Path + "." + name : name;
+            if (!keys.Add(key)) return null;
+
+            var value = match.Groups[3];
+            if (value.Length == 0)
+                parents.Add((indent, key));
+            else
+            {
+                if (YamlKind(value.Value) is { } kind)
+                {
+                    var help = string.Join(" ", notes.Append(line[(value.Index + value.Length)..].TrimStart().TrimStart('#').Trim())
+                        .Where(note => note.Length > 0));
+                    entries.Add(new YamlEntry(i, key, value, kind, help));
+                }
+                else skippedValues = true;
+                opaqueIndent = indent;
+                opaqueLine = i;
+            }
+            notes.Clear();
+        }
+        return entries;
+    }
+
+    sealed record YamlEntry(int Line, string Key, Group Value, FieldKind Kind, string Help);
+
     public string? Problem(SettingField field) =>
+        IsYaml && YamlKind(field.Value.Trim()) != field.Kind
+            ? $"{field.Label} needs a {field.Kind switch { FieldKind.Switch => "true or false value", FieldKind.Number => "number", _ => "plain text value" }}, like {field.Original}."
+        :
         field.Kind == FieldKind.Number && !double.TryParse(field.Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out _)
             ? $"{field.Label} needs a number, like {field.Original}."
             : null;
@@ -133,6 +249,24 @@ public sealed class SettingsFile
     {
         var changed = Fields.Where(f => f.Changed).ToDictionary(f => f.Key);
         if (changed.Count == 0) return original;
+
+        if (IsYaml)
+        {
+            var entries = YamlEntries(original, out _) ?? throw new IOException("The YAML settings structure changed.");
+            var yamlNewline = original.Contains("\r\n") ? "\r\n" : "\n";
+            var yamlLines = original.Replace("\r\n", "\n").Split('\n');
+            foreach (var entry in entries)
+            {
+                if (!changed.Remove(entry.Key, out var field)) continue;
+                if (entry.Kind != field.Kind || Problem(field) is not null)
+                    throw new IOException($"The YAML setting {field.Key} no longer has the expected value type.");
+                var line = yamlLines[entry.Line];
+                var value = entry.Value;
+                yamlLines[entry.Line] = line[..value.Index] + field.Value.Trim() + line[(value.Index + value.Length)..];
+            }
+            if (changed.Count != 0) throw new IOException("The YAML settings structure changed.");
+            return string.Join(yamlNewline, yamlLines);
+        }
 
         if (IsJson)
         {
@@ -174,7 +308,7 @@ public sealed class SettingsFile
         File.Move(temporary, Path, overwrite: true);
     }
 
-    static readonly string[] ConfigExtensions = [".txt", ".json", ".ini", ".cfg"];
+    static readonly string[] ConfigExtensions = [".txt", ".json", ".ini", ".cfg", ".yaml", ".yml"];
     static readonly string[] SettingsTerms = AppLanguage.Labels("Settings").Concat([
         "setting", "config", "configuration", "preferences", "options",
         "configurazione", "konfiguration", "configuración", "configuração",
@@ -209,6 +343,7 @@ public sealed class SettingsFile
         {
             var filename = System.IO.Path.GetFileName(file);
             var parent = System.IO.Path.GetDirectoryName(file)!;
+            if (YamlExtension(file) && !parent.Equals(game, StringComparison.OrdinalIgnoreCase) && !LooksLikeSettings(file, game)) continue;
             var identities = FileIdentities(System.IO.Path.GetFileNameWithoutExtension(file)).ToList();
             for (var dir = new DirectoryInfo(parent); dir is not null &&
                 !dir.FullName.Equals(game, StringComparison.OrdinalIgnoreCase) &&
